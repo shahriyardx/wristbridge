@@ -22,3 +22,12 @@ Watch: Galaxy Watch7 SM-L310 (Wear OS 6). iPhone: iPhone17,2, WristBridge iPhone
 | iPhone battery shown on watch Home card | Owner to confirm | |
 | Expiry banner appears < 48 h before the 7-day signature expires | Owner to confirm (day 6) | |
 | Phase 1 still works: notifications, music tile, contacts, a call rings on the watch | Owner to confirm | |
+| iPhone Health tab: steps ring, distance/floors, heart-rate chart, 7-day bars | Owner to confirm | |
+| Watch Health screen, Home health card, Health tile | Pass (renders; 0 steps while on desk) | 2026-12-16 |
+| iPhone Settings: metric toggles stop syncing that metric | Owner to confirm | |
+| iPhone Settings: watch vibration / per-app mutes change the watch | Owner to confirm | |
+| iPhone Settings: sync interval 15/30/60 | Owner to confirm | |
+| iPhone Settings: accent recolors iPhone app and watch | Owner to confirm | |
+| Health still syncs after reinstalling the watch app (new store id) | Owner to confirm | |
+| File transfer resumes after walking out of range mid-transfer | Owner to confirm | |
+| Watch Bluetooth off/on: iPhone app reconnects (GATT + bulk) | Owner to confirm | |
