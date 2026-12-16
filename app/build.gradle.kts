@@ -16,6 +16,8 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    sourceSets["test"].resources.srcDir("../protocol/fixtures")
 }
 
 dependencies {
@@ -34,5 +36,6 @@ dependencies {
     implementation(libs.datastore.preferences)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
 }
