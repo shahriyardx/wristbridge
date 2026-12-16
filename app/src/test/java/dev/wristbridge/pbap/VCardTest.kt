@@ -48,4 +48,18 @@ class VCardTest {
     fun `entry without call fields has null call type`() {
         assertNull(parseVCards("BEGIN:VCARD\nFN:A\nEND:VCARD\n").single().callType)
     }
+
+    @Test
+    fun `vCard 2_1 bare QUOTED-PRINTABLE parameter is decoded`() {
+        val text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN;CHARSET=UTF-8;QUOTED-PRINTABLE:=C3=A9lodie\r\nEND:VCARD\r\n"
+        assertEquals("élodie", parseVCards(text).single().name)
+    }
+
+    @Test
+    fun `malformed quoted-printable escape does not fail the whole phonebook`() {
+        val text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN;ENCODING=QUOTED-PRINTABLE:A=ZZB\r\nEND:VCARD\r\n" +
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Bob\r\nEND:VCARD\r\n"
+        val names = parseVCards(text).map { it.name }
+        assertEquals(listOf("A=ZZB", "Bob"), names)
+    }
 }

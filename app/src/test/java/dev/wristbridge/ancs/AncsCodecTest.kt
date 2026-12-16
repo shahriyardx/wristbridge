@@ -104,4 +104,10 @@ class AncsCodecTest {
     fun `parseAncsDate returns null for garbage`() {
         assertNull(parseAncsDate("yesterday"))
     }
+
+    @Test
+    fun `assembler returns both responses when they share a chunk`() {
+        val both = attrsResponse(1, sms) + attrsResponse(2, sms)
+        assertEquals(listOf(1L, 2L), DataSourceAssembler().feedAll(both).map { (it as AncsResponse.NotificationAttrs).uid })
+    }
 }

@@ -1,11 +1,11 @@
 package dev.wristbridge.health
 
-import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.concurrent.futures.await
+import dev.wristbridge.pairing.SetupPermissions
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.PassiveListenerService
 import androidx.health.services.client.data.DataPointContainer
@@ -34,12 +34,7 @@ class PassiveCollector : PassiveListenerService() {
     }
 
     companion object {
-        /** Permissions passive monitoring needs on Wear OS 6; background reading is requested separately. */
-        val PERMISSIONS = arrayOf(Manifest.permission.ACTIVITY_RECOGNITION, "android.permission.health.READ_HEART_RATE")
-        const val BACKGROUND_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
-
-        fun hasPermissions(context: Context) =
-            (PERMISSIONS + BACKGROUND_PERMISSION).all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        fun hasPermissions(context: Context) = SetupPermissions.nextStep { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } == null
 
         /** Idempotent: re-registering replaces the previous registration. */
         suspend fun register(context: Context) {

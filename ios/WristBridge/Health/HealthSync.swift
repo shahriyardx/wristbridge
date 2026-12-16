@@ -10,6 +10,7 @@ final class HealthSync {
     private(set) var isSyncing = false
     private(set) var authorized = false
     private(set) var lastError: String?
+    @ObservationIgnored private var lastFailure: Date?
 
     @ObservationIgnored private let link: WatchLink
     @ObservationIgnored private let settings: AppSettings
@@ -29,6 +30,8 @@ final class HealthSync {
         authorized = HealthMapper.types.allSatisfy { store.authorizationStatus(for: $0) == .sharingAuthorized }
         Task {
             for await frame in link.frames() where frame.type == .healthAvailable {
+                // After a failure, wait before the watch's next announcement can start another attempt.
+                if let failed = lastFailure, Date.now.timeIntervalSince(failed) < 30 { continue }
                 await syncNow()
             }
         }
@@ -85,9 +88,11 @@ final class HealthSync {
             lastSync = .now
             UserDefaults.standard.set(lastSync, forKey: "healthLastSync")
             lastError = nil
+            lastFailure = nil
             LinkLog.shared.append("health synced to \(cursor)")
         } catch {
             lastError = error.localizedDescription
+            lastFailure = .now
             LinkLog.shared.append("health sync failed: \(error.localizedDescription)")
         }
     }

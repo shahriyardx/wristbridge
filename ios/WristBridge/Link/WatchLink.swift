@@ -65,17 +65,45 @@ final class WatchLink: NSObject {
                         peripheral.writeValue(chunk, for: controlChar, type: .withResponse)
                     }
                 } catch {
-                    // A half-sent frame would desync the watch's assembler; resubscribing makes it reset.
-                    if let events = controlChar.service?.characteristics?.first(where: { $0.uuid == Self.events }) {
-                        peripheral.setNotifyValue(false, for: events)
-                        peripheral.setNotifyValue(true, for: events)
-                    }
+                    let ns = error as NSError
+                    LinkLog.shared.append("write failed: \(ns.domain) \(ns.code)")
+                    recoverAfterWriteFailure()
                     throw error
                 }
             }
         }
         sendTail = task
         try await task.value
+    }
+
+    @ObservationIgnored private var lastRecovery = Date.distantPast
+
+    /// A rejected write usually means our cached handles are stale (the watch app restarted). Rediscover them,
+    /// at most every 10 s, without re-subscribing, so a failure can't set off a resubscribe/sync loop.
+    private func recoverAfterWriteFailure() {
+        guard Date.now.timeIntervalSince(lastRecovery) > 10, let peripheral else { return }
+        lastRecovery = .now
+        controlChar = nil
+        assembler.reset()
+        peripheral.discoverServices([Self.service])
+    }
+
+    /// Re-discovers and re-subscribes. If the watch app restarted (e.g. was updated) while the Bluetooth link
+    /// stayed up, the watch lost our subscription without iOS noticing; this restores it. Harmless otherwise.
+    func revalidate() {
+        guard let peripheral, peripheral.state == .connected else {
+            if central.state == .poweredOn { findWatch() }
+            return
+        }
+        LinkLog.shared.append("revalidate")
+        // Re-writing the subscription makes the watch see us again after it restarted; toggling forces a real
+        // CCCD write. The bulk channel is left alone, so a transfer in progress keeps going.
+        if let events = peripheral.services?.first(where: { $0.uuid == Self.service })?.characteristics?.first(where: { $0.uuid == Self.events }) {
+            peripheral.setNotifyValue(false, for: events)
+            peripheral.setNotifyValue(true, for: events)
+        } else {
+            peripheral.discoverServices([Self.service])
+        }
     }
 
     enum LinkError: LocalizedError {
@@ -214,6 +242,7 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         if characteristic.uuid == Self.events, characteristic.isNotifying {
+            assembler.reset() // the watch resets its side on every subscribe, so start clean too
             state = .ready
             LinkLog.shared.append("ready")
         }
@@ -225,7 +254,7 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
         case Self.l2capPsm where value.count >= 2:
             let psm = UInt16(value[value.startIndex]) | UInt16(value[value.startIndex + 1]) << 8
             l2capPSM = psm
-            if psm != 0 { peripheral.openL2CAPChannel(psm) }
+            if psm != 0 && !bulk.isOpen { peripheral.openL2CAPChannel(psm) }
         case Self.events:
             for frame in assembler.feed(value) {
                 if frame.type == .hello, let hello = try? frame.decode(Hello.self) { watchBattery = hello.battery }

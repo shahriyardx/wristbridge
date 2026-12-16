@@ -47,18 +47,32 @@ final class IncomingFile {
 final class FileTransfers {
     private(set) var items: [WatchFile] = []
     private(set) var loading = false
-    private(set) var progress: Double?
-    private(set) var activity: String?
+    /// Transfers share one Bluetooth channel, so they run one after another.
+    let jobs = JobQueue()
+    var activity: String? { jobs.current }
     var message: String?
 
     @ObservationIgnored private let link: WatchLink
     @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private var current: Task<Void, Never>?
     nonisolated static let chunkSize = 16 * 1024
 
     init(link: WatchLink, settings: AppSettings) {
         self.link = link
         self.settings = settings
+        jobs.onError = { [weak self] in self?.message = $0.localizedDescription }
+        #if DEBUG
+        // `-demoTransfer YES` fakes a running upload so the transfer bar can be screenshotted without a watch.
+        if UserDefaults.standard.bool(forKey: "demoTransfer") {
+            jobs.enqueue("demo") { [jobs] in
+                jobs.transfer = TransferProgress(name: "IMG_2048.HEIC", upload: true, total: 4_500_000)
+                for i in 1...600 {
+                    try await Task.sleep(for: .milliseconds(100))
+                    jobs.transfer?.record(done: Int64(i) * 12_000)
+                }
+            }
+            jobs.enqueue("next") { try await Task.sleep(for: .seconds(60)) }
+        }
+        #endif
     }
 
     // MARK: Pure helpers (tested)
@@ -145,19 +159,13 @@ final class FileTransfers {
     }
 
     func cancel() {
-        current?.cancel()
+        jobs.cancelCurrent()
     }
 
     // MARK: Transfers
 
     private func run(_ title: String, _ work: @escaping @MainActor () async throws -> Void) {
-        current?.cancel()
-        current = Task {
-            activity = title
-            progress = 0
-            defer { activity = nil; progress = nil }
-            do { try await work() } catch is CancellationError {} catch { message = error.localizedDescription }
-        }
+        jobs.enqueue(title, work)
     }
 
     /// Sends in 16 KiB chunks; after a drop, asks the watch how much it has and resumes from there (up to 3 tries).
@@ -172,12 +180,13 @@ final class FileTransfers {
                 let accepted = try ack.decode(FileResult.self)
                 guard accepted.ok else { throw TransferError.watch(accepted.error ?? "The watch refused the file") }
                 offset = accepted.received ?? 0
+                if jobs.transfer == nil { jobs.transfer = TransferProgress(name: name, upload: true, total: Int64(data.count)) }
                 for start in Self.chunkOffsets(size: data.count, from: Int(offset), chunk: Self.chunkSize) {
                     try Task.checkCancellation()
                     let chunk = data.subdata(in: start..<min(start + Self.chunkSize, data.count))
                     try await link.bulk.send(Frame(type: .fileChunk, payload: Self.chunkPayload(offset: Int64(start), data: chunk)))
                     offset = Int64(start + chunk.count)
-                    progress = Double(offset) / Double(max(data.count, 1))
+                    jobs.transfer?.record(done: offset)
                 }
                 // FILE_END travels on the bulk channel (after the chunks); the verdict comes back over GATT.
                 let replies = link.frames()
@@ -199,6 +208,7 @@ final class FileTransfers {
     /// FILE_GET goes over GATT; chunks and FILE_END come back on the bulk channel.
     private func download(_ file: WatchFile) async throws -> Data {
         let incoming = IncomingFile(size: file.size)
+        jobs.transfer = TransferProgress(name: file.name, upload: false, total: file.size)
         for attempt in 0..<3 {
             let frames = link.bulk.frames()
             do {
@@ -212,7 +222,7 @@ final class FileTransfers {
                     if frame.type == .fileChunk {
                         let (offset, chunk) = Self.parseChunk(frame.payload)
                         _ = incoming.accept(offset: offset, chunk)
-                        progress = Double(incoming.received) / Double(max(file.size, 1))
+                        jobs.transfer?.record(done: incoming.received)
                     } else if frame.type == .fileEnd, let end = try? frame.decode(FileEnd.self), end.id == file.id {
                         guard incoming.finish(sha256: end.sha256) else { throw TransferError.corrupted }
                         return incoming.data

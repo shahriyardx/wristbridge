@@ -12,7 +12,7 @@ The watch app must look professional: Material 3 Expressive, matching Wear OS 6 
 ## Verified facts (spike, 2026-12-16)
 
 - Target watch: Galaxy Watch7 SM-L310, Wear OS 6, Android 16 (SDK 36), build `L310XXS2BZF4`. Setup was done once with an Android phone.
-- Wear OS hides the watch from classic Bluetooth discovery. A third-party app calling `BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE` makes it visible; the iPhone then pairs from Settings > Bluetooth. Spike code: `/Users/shahriyar/dev/apps/watch-discoverable-spike`.
+- Wear OS hides the watch from classic Bluetooth discovery. A third-party app calling `BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE` makes it visible; the iPhone then pairs from Settings > Bluetooth. Spike code: `../watch-discoverable-spike`.
 - The resulting bond is DUAL (classic + LE). The system `HeadsetClientService` connects as HFP hands-free to the iPhone; the owner confirmed call audio works on the watch with zero custom code.
 - The iPhone advertises to the watch: `Handsfree_AG`, `AudioSource` (A2DP), `PBAP_PSE`, `MAS`, `NAP`, battery, plus Apple-specific UUIDs.
 - Install path: `adb` over Wi-Fi (wireless debugging). No Play Store.

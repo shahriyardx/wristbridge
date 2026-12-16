@@ -28,6 +28,7 @@ struct WatchTab: View {
                     todayCard
             }
             .refreshable { await health.syncNow(); await stats.refresh(); await files.refresh() }
+            .safeAreaInset(edge: .bottom) { TransferBar() }
             .task { await ProvisioningExpiry.scheduleReminder() }
             .task { await stats.refresh() }
             .onChange(of: health.lastSync) { Task { await stats.refresh() } }

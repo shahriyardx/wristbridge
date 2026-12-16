@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -11,8 +13,29 @@ android {
         applicationId = "dev.wristbridge"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 100
+        versionName = "1.0.0"
+    }
+
+    // Release signing reads ~/.wristbridge/keystore.properties (never committed). Without it, release builds are unsigned.
+    val keystoreFile = file("${System.getProperty("user.home")}/.wristbridge/keystore.properties")
+    if (keystoreFile.exists()) {
+        val props = Properties().apply { keystoreFile.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
+    // `-Pwb.testRelease` signs the shrunk release build with the debug key, to test it over an installed debug build.
+    if (project.hasProperty("wb.testRelease")) buildTypes.getByName("release").signingConfig = signingConfigs.getByName("debug")
+
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
 
     buildFeatures { compose = true }

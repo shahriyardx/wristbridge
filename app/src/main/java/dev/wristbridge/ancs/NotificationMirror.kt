@@ -62,7 +62,8 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
         if (appId in muted()) return
         val title = a.attrs[AncsAttr.TITLE].orEmpty()
         val date = a.attrs[AncsAttr.DATE].orEmpty()
-        val key = "$appId|$title|$date"
+        // The message is part of the key: two texts from one sender in the same second are different notifications.
+        val key = "$appId|$title|$date|${a.attrs[AncsAttr.MESSAGE].orEmpty().hashCode()}"
 
         seenSinceReconnect?.add(key)
         val previousKey = uidToKey.put(a.uid, key)

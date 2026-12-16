@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.wristbridge.health.PassiveCollector
+import dev.wristbridge.pairing.SetupPermissions
 import dev.wristbridge.ui.components.Avatar
 import kotlinx.coroutines.launch
 
@@ -41,14 +42,16 @@ fun SettingsScreen(onPairAgain: () -> Unit, onDiagnostics: () -> Unit) {
     val muted by store.mutedApps.collectAsStateWithLifecycle(initialValue = emptySet())
     val apps by store.seenApps.collectAsStateWithLifecycle(initialValue = emptyMap())
     val scope = rememberCoroutineScope()
+    fun granted(p: String) = context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
     var healthAllowed by remember { mutableStateOf(PassiveCollector.hasPermissions(context)) }
-    // Wear OS asks for background health access separately, after the foreground permissions.
-    val background = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    var filesAllowed by remember { mutableStateOf(SetupPermissions.MEDIA.all(::granted)) }
+    // Health is asked in steps (foreground, then background); each result asks for the next one.
+    val health = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         healthAllowed = PassiveCollector.hasPermissions(context)
         if (healthAllowed) scope.launch { PassiveCollector.register(context) }
     }
-    val foreground = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.all { it }) background.launch(PassiveCollector.BACKGROUND_PERMISSION)
+    val media = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        filesAllowed = SetupPermissions.MEDIA.all(::granted)
     }
 
     val listState = rememberTransformingLazyColumnState()
@@ -84,16 +87,27 @@ fun SettingsScreen(onPairAgain: () -> Unit, onDiagnostics: () -> Unit) {
                 }
             }
 
-            item { ListHeader { Text("Health", color = MaterialTheme.colorScheme.outline) } }
+            item { ListHeader { Text("Access", color = MaterialTheme.colorScheme.outline) } }
             item {
                 Button(
-                    onClick = { if (!healthAllowed) foreground.launch(PassiveCollector.PERMISSIONS) },
+                    onClick = { SetupPermissions.nextStep(granted = ::granted)?.let { health.launch(it) } },
                     modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
                     colors = if (healthAllowed) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
                     icon = { Icon(painterResource(R.drawable.ic_bell), contentDescription = null) },
                     label = { Text(if (healthAllowed) "Health sync on" else "Allow health access") },
                     secondaryLabel = { Text("Steps, heart rate, distance, floors") },
+                )
+            }
+            item {
+                Button(
+                    onClick = { if (!filesAllowed) media.launch(SetupPermissions.MEDIA) },
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    colors = if (filesAllowed) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+                    icon = { Icon(painterResource(R.drawable.ic_camera), contentDescription = null) },
+                    label = { Text(if (filesAllowed) "Photos & files on" else "Allow photos & files") },
+                    secondaryLabel = { Text("For the iPhone app's file manager") },
                 )
             }
             item { ListHeader { Text("iPhone", color = MaterialTheme.colorScheme.outline) } }

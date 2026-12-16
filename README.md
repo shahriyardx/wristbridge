@@ -32,28 +32,47 @@ Samsung Galaxy Watches only officially work with Android phones. **WristBridge**
 
 - A **Galaxy Watch4 or newer** (Wear OS 4+).
 - An **Android phone, once**, to set up the watch. After that it isn't needed.
-- A **Mac** to install the apps (there's no app store release yet).
+- A **computer** to install the watch app (Mac, Windows or Linux), and a **Mac** for the optional iPhone app.
 
 ## Install
 
 ### 1. The watch app
 
-1. On the watch, open **Settings › About watch › Software** and tap **Software version** 5 times to unlock Developer options.
-2. In **Settings › Developer options**, turn on **ADB debugging** and **Wireless debugging**. Keep the watch on the same Wi‑Fi as your Mac.
-3. On your Mac, install the tools once:
+**Turn on Developer options on the watch** (once):
+
+1. **Settings › About watch › Software**: tap **Software version** 5 times.
+2. **Settings › Developer options**: turn on **ADB debugging** and **Wireless debugging**. Keep the watch on the same Wi‑Fi as your computer.
+
+**Connect your computer to the watch** (once). You need `adb`: on a Mac `brew install --cask android-platform-tools`, on Windows/Linux the [Android platform tools](https://developer.android.com/tools/releases/platform-tools).
+
+3. On the watch, tap **Wireless debugging › Pair new device** and run, with the numbers it shows:
    ```sh
-   brew install openjdk@17
-   brew install --cask android-platform-tools android-commandlinetools
-   yes | sdkmanager --licenses
+   adb pair <ip>:<pairing-port>        # then type the 6-digit code
    ```
-4. Pair the Mac with the watch (once). On the watch, tap **Wireless debugging › Pair new device**, then run the command it shows:
+4. Back on the **Wireless debugging** screen, use the IP and port shown there (not the pairing port):
    ```sh
-   adb pair <ip>:<port>      # enter the 6-digit code
+   adb connect <ip>:<port>
    ```
-5. Install:
+
+**Install WristBridge:**
+
+5. Download `WristBridge-1.0.0.apk` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest) and run:
    ```sh
-   scripts/install.sh
+   adb install WristBridge-1.0.0.apk
    ```
+
+<details>
+<summary>Build it yourself instead (Mac)</summary>
+
+```sh
+brew install openjdk@17
+brew install --cask android-commandlinetools
+yes | sdkmanager --licenses
+scripts/install.sh          # set WATCH_IP=<ip> if more than one Android device is on your Wi‑Fi
+```
+
+Builds from source are signed with your own debug key. To switch between a self-built app and the release APK, run `adb uninstall dev.wristbridge` first; this deletes health readings the iPhone hasn't synced yet.
+</details>
 
 ### 2. Connect the watch to your iPhone
 
@@ -65,7 +84,11 @@ That's it: notifications, calls, music, contacts and the camera shutter work now
 
 ### 3. The iPhone app (optional)
 
-Adds Apple Health sync, file transfer, find‑my‑watch and settings. You need Xcode and a free Apple ID.
+Adds Apple Health sync, file transfer, find‑my‑watch and settings.
+
+**With SideStore or AltStore:** install `WristBridge-1.0.0.ipa` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest); they sign it with your own Apple ID.
+
+**From source** (needs Xcode and a free Apple ID):
 
 1. Install the tool once: `brew install xcodegen`
 2. Save your Apple team ID (Xcode › Settings › Accounts › your Apple ID):
@@ -97,6 +120,10 @@ ios/        iPhone app (SwiftUI, iOS 26)
 protocol/   Message format shared by both apps
 docs/       Design notes and checklists
 ```
+
+## Privacy
+
+No servers, no accounts, no analytics. Everything stays on your watch and iPhone. See [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
 

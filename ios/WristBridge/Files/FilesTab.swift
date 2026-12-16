@@ -27,18 +27,7 @@ struct FilesTab: View {
                 }
             }
             .refreshable { await files.refresh() }
-            .safeAreaInset(edge: .bottom) {
-                if let activity = files.activity {
-                    HStack(spacing: 12) {
-                        ProgressView(value: files.progress ?? 0).tint(settings.accentColor)
-                        Text(activity).font(.footnote).lineLimit(1)
-                        Button("Cancel", systemImage: "xmark") { files.cancel() }.labelStyle(.iconOnly)
-                    }
-                    .padding(16)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding()
-                }
-            }
+            .safeAreaInset(edge: .bottom) { TransferBar() }
             .task(id: link.state) { if link.state == .ready { await files.refresh() } }
             .onChange(of: picked) { _, item in
                 guard let item else { return }

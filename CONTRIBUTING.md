@@ -20,6 +20,13 @@ xcodegen --spec ios/project.yml && xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'           # iPhone app
 ```
 
+## Releasing (maintainers)
+
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and `MARKETING_VERSION` in `ios/project.yml`; add a `CHANGELOG.md` entry.
+2. The watch release key lives outside the repo in `~/.wristbridge/` (`release.jks` + `keystore.properties`). Keep a backup: losing it means users can't update over an existing install.
+3. `scripts/release.sh` builds `dist/WristBridge-<version>.apk`, `.ipa` and `SHA256SUMS.txt`.
+4. Tag `v<version>` and attach the files to a GitHub release.
+
 ## Pull requests
 
 - Keep changes focused; one feature or fix per pull request.
