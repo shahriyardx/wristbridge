@@ -102,44 +102,85 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
     }
 }
 
-/** Asks for health and file access until both are granted, so no adb is needed. */
+/**
+ * Asks for health access until it's granted, so no adb is needed. After Android stops showing the dialog
+ * (two denials) it opens the app's settings page instead. "Not now" hides the card for good.
+ */
 @Composable
 private fun FinishSetupCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val prefs = context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
     fun next() = dev.wristbridge.pairing.SetupPermissions.nextStep {
         context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(next()) }
+    var hidden by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean("setup_hidden", false)) }
+    var denied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    fun refresh() {
+        val was = step
+        step = next()
+        if (was != null && step == null) scope.launch { dev.wristbridge.health.PassiveCollector.register(context) }
+    }
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        step = next()
-        if (step == null) scope.launch { dev.wristbridge.health.PassiveCollector.register(context) }
+    ) { result ->
+        denied = result.values.any { !it }
+        refresh()
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        step = next()
+        refresh()
         onPauseOrDispose { }
     }
     val pending = step ?: return
+    if (hidden) return
     val colors = MaterialTheme.colorScheme
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(colors.primaryContainer)
-            .clickable { launcher.launch(pending) }
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.onPrimaryContainer)
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text("Finish setup", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.onPrimaryContainer)
+        Text("Finish setup", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.onPrimaryContainer)
+        Text(
+            if (denied) "Allow health in the watch's app settings" else "Allow health to sync steps and heart rate",
+            fontSize = 12.sp,
+            color = colors.onPrimaryContainer,
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (pending.size == 1) "Allow health in the background" else "Allow health and photos",
-                fontSize = 12.sp,
+                if (denied) "Settings" else "Allow",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = colors.onPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.primary)
+                    .clickable {
+                        if (denied) {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+                            )
+                        } else {
+                            launcher.launch(pending)
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Text(
+                "Not now",
+                fontSize = 13.sp,
                 color = colors.onPrimaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable {
+                        prefs.edit().putBoolean("setup_hidden", true).apply()
+                        hidden = true
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
