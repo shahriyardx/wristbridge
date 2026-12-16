@@ -26,6 +26,7 @@ import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.health.PassiveCollector
 import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
@@ -103,6 +104,7 @@ class BridgeService : Service() {
             link.state.first { it is LinkState.Connected }
             BridgeState.phoneAddress.value?.let { ContactsRepository.get(this@BridgeService).refresh(it) }
         }
+        scope.launch { PassiveCollector.register(this@BridgeService) }
         val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
         scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
         ContextCompat.registerReceiver(

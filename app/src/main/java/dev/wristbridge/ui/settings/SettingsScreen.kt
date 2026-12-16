@@ -25,6 +25,11 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import dev.wristbridge.R
 import dev.wristbridge.settings.SettingsStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.wristbridge.health.PassiveCollector
 import dev.wristbridge.ui.components.Avatar
 import kotlinx.coroutines.launch
 
@@ -36,6 +41,15 @@ fun SettingsScreen(onPairAgain: () -> Unit, onDiagnostics: () -> Unit) {
     val muted by store.mutedApps.collectAsStateWithLifecycle(initialValue = emptySet())
     val apps by store.seenApps.collectAsStateWithLifecycle(initialValue = emptyMap())
     val scope = rememberCoroutineScope()
+    var healthAllowed by remember { mutableStateOf(PassiveCollector.hasPermissions(context)) }
+    // Wear OS asks for background health access separately, after the foreground permissions.
+    val background = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        healthAllowed = PassiveCollector.hasPermissions(context)
+        if (healthAllowed) scope.launch { PassiveCollector.register(context) }
+    }
+    val foreground = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) background.launch(PassiveCollector.BACKGROUND_PERMISSION)
+    }
 
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -70,6 +84,18 @@ fun SettingsScreen(onPairAgain: () -> Unit, onDiagnostics: () -> Unit) {
                 }
             }
 
+            item { ListHeader { Text("Health", color = MaterialTheme.colorScheme.outline) } }
+            item {
+                Button(
+                    onClick = { if (!healthAllowed) foreground.launch(PassiveCollector.PERMISSIONS) },
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    colors = if (healthAllowed) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+                    icon = { Icon(painterResource(R.drawable.ic_bell), contentDescription = null) },
+                    label = { Text(if (healthAllowed) "Health sync on" else "Allow health access") },
+                    secondaryLabel = { Text("Steps, heart rate, distance, floors") },
+                )
+            }
             item { ListHeader { Text("iPhone", color = MaterialTheme.colorScheme.outline) } }
             item {
                 Button(
