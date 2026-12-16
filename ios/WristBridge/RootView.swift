@@ -5,7 +5,7 @@ struct RootView: View {
         TabView {
             Tab("Watch", systemImage: "applewatch.side.right") { WatchTab() }
             Tab("Health", systemImage: "heart.fill") { HealthTab() }
-            Tab("Files", systemImage: "folder.fill") { Placeholder(title: "Files") }
+            Tab("Files", systemImage: "folder.fill") { FilesTab() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(.lavender)

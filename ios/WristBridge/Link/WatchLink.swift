@@ -60,7 +60,42 @@ final class WatchLink: NSObject {
         try await task.value
     }
 
-    enum LinkError: Error { case notConnected, writeFailed }
+    enum LinkError: LocalizedError {
+        case notConnected, writeFailed, timeout
+        var errorDescription: String? {
+            switch self {
+            case .notConnected: "The watch isn't connected"
+            case .writeFailed: "Sending to the watch failed"
+            case .timeout: "The watch didn't answer"
+            }
+        }
+    }
+
+    /// Sends a frame and waits for the first reply of `type` that `matches`.
+    func request(_ frame: Frame, expecting type: FrameType, timeout: Duration = .seconds(10),
+                 matches: @escaping @Sendable (Frame) -> Bool = { _ in true }) async throws -> Frame {
+        let replies = frames()
+        try await send(frame)
+        return try await Self.waitFor(replies, type: type, timeout: timeout, matches: matches)
+    }
+
+    /// Waits on an already-open stream (open it before sending, so the reply can't be missed).
+    nonisolated static func waitFor(_ replies: AsyncStream<Frame>, type: FrameType, timeout: Duration,
+                                    matches: @escaping @Sendable (Frame) -> Bool = { _ in true }) async throws -> Frame {
+        try await withThrowingTaskGroup(of: Frame.self) { group in
+            group.addTask {
+                for await reply in replies where reply.type == type && matches(reply) { return reply }
+                throw LinkError.notConnected
+            }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw LinkError.timeout
+            }
+            let reply = try await group.next()!
+            group.cancelAll()
+            return reply
+        }
+    }
 
     // MARK: - Finding the watch
 
