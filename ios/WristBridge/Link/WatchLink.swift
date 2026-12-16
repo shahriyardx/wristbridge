@@ -19,6 +19,8 @@ final class WatchLink: NSObject {
     private(set) var watchBattery: Int?
     private(set) var l2capPSM: UInt16?
     private(set) var peripheral: CBPeripheral?
+    /// Bulk L2CAP stream; opened automatically once the link is ready.
+    @ObservationIgnored let bulk = BulkChannel()
 
     @ObservationIgnored private var central: CBCentralManager!
     @ObservationIgnored private var controlChar: CBCharacteristic?
@@ -87,6 +89,7 @@ final class WatchLink: NSObject {
     }
 
     private func reset() {
+        bulk.close()
         controlChar = nil
         l2capPSM = nil
         assembler.reset()
@@ -167,7 +170,9 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
         guard let value = characteristic.value else { return }
         switch characteristic.uuid {
         case Self.l2capPsm where value.count >= 2:
-            l2capPSM = UInt16(value[value.startIndex]) | UInt16(value[value.startIndex + 1]) << 8
+            let psm = UInt16(value[value.startIndex]) | UInt16(value[value.startIndex + 1]) << 8
+            l2capPSM = psm
+            if psm != 0 { peripheral.openL2CAPChannel(psm) }
         case Self.events:
             for frame in assembler.feed(value) {
                 if frame.type == .hello, let hello = try? frame.decode(Hello.self) { watchBattery = hello.battery }
@@ -182,6 +187,10 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
         let waiter = writeWaiter
         writeWaiter = nil
         if let error { waiter?.resume(throwing: error) } else { waiter?.resume() }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didOpen channel: CBL2CAPChannel?, error: Error?) {
+        if let channel { bulk.attach(channel) } else { LinkLog.shared.append("bulk open failed: \(error?.localizedDescription ?? "?")") }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {

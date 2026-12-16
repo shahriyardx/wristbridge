@@ -29,6 +29,7 @@ import dev.wristbridge.ble.PhoneLink
 import dev.wristbridge.health.HealthStore
 import dev.wristbridge.health.HealthSyncHandler
 import dev.wristbridge.health.PassiveCollector
+import dev.wristbridge.link.L2capServer
 import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
@@ -52,6 +53,7 @@ class BridgeService : Service() {
     private var ams: AmsClient? = null
     private var media: MediaSessionMirror? = null
     private var gattServer: WatchGattServer? = null
+    private var bulk: L2capServer? = null
     @Volatile private var muted = emptySet<String>()
     @Volatile private var vibrate = true
 
@@ -108,6 +110,8 @@ class BridgeService : Service() {
         }
         scope.launch { PassiveCollector.register(this@BridgeService) }
         val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
+        val bulk = L2capServer(this, scope).also { this.bulk = it }
+        gattServer.l2capPsm = bulk.start()
         scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
         val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer).also { it.start(scope) }
         scope.launch { healthSync.paused.collect { BridgeState.mutableHealthPaused.value = it } }
@@ -147,6 +151,7 @@ class BridgeService : Service() {
     override fun onDestroy() {
         if (link != null) unregisterReceiver(bluetoothOn)
         gattServer?.stop()
+        bulk?.stop()
         ancs?.stop()
         ams?.stop()
         media?.release()
