@@ -14,6 +14,9 @@ struct SettingsTab: View {
         @Bindable var app = app
         NavigationStack {
             Form {
+                AppHeader(caption: "WristBridge \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", title: "Settings")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                 Section {
                     ForEach(AppSettings.allMetrics, id: \.self) { metric in
                         Toggle(metricNames[metric] ?? metric, isOn: Binding(
@@ -102,8 +105,7 @@ struct SettingsTab: View {
                     Text("WristBridge is open source (GPL-3.0). Free signing: reinstall from your Mac every 7 days.")
                 }
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .appHeaderNavigation(title: "Settings")
             .task(id: link.state) { if link.state == .ready { await watch.load() } }
             .confirmationDialog("Re-sync all health data?", isPresented: $confirmResync) {
                 Button("Re-sync") { Task { await health.resync() } }
