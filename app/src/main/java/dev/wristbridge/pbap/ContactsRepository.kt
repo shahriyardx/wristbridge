@@ -24,6 +24,8 @@ class ContactsRepository private constructor(private val context: Context) {
     val recent: StateFlow<List<CallEntry>> = _recent
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
+    private val _lastRefreshFailed = MutableStateFlow(false)
+    val lastRefreshFailed: StateFlow<Boolean> = _lastRefreshFailed
 
     private val cache = File(context.filesDir, "contacts.json")
     private val mutex = Mutex()
@@ -50,9 +52,11 @@ class ContactsRepository private constructor(private val context: Context) {
                 _recent.value = recent
                 save(contacts, recent)
             }
+            _lastRefreshFailed.value = false
             true
         } catch (e: Exception) {
             Log.w(TAG, "PBAP refresh failed", e)
+            _lastRefreshFailed.value = true
             false
         } finally {
             _refreshing.value = false

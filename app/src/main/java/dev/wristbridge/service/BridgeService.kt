@@ -60,6 +60,7 @@ class BridgeService : Service() {
             return
         }
         BridgeState.mutablePhoneName.value = iphone.name
+        BridgeState.mutablePhoneAddress.value = iphone.address
 
         val link = PhoneLink(this).also { link = it }
         val mirror = NotificationMirror(AndroidPoster(this) { true }) { emptySet() }

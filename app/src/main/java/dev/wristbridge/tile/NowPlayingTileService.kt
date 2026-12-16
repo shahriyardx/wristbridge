@@ -8,6 +8,7 @@ import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
+import androidx.wear.protolayout.material3.ButtonColors
 import androidx.wear.protolayout.material3.ColorScheme
 import androidx.wear.protolayout.material3.buttonGroup
 import androidx.wear.protolayout.material3.icon
@@ -68,7 +69,12 @@ class NowPlayingTileService : TileService() {
     private fun layout(context: Context, request: RequestBuilders.TileRequest, np: NowPlaying): LayoutElementBuilders.LayoutElement =
         materialScope(context, request.deviceConfiguration, allowDynamicTheme = false, defaultColorScheme = TILE_COLORS) {
             primaryLayout(
-                titleSlot = { text((if (np.isEmpty) "iPhone" else np.player.ifBlank { "iPhone" }).layoutString) },
+                titleSlot = {
+                    text(
+                        (if (np.isEmpty) "iPhone" else np.player.ifBlank { "iPhone" }).layoutString,
+                        color = colorScheme.secondary,
+                    )
+                },
                 mainSlot = {
                     if (np.isEmpty) {
                         LayoutElementBuilders.Column.Builder()
@@ -103,6 +109,8 @@ class NowPlayingTileService : TileService() {
                                             iconContent = { icon(if (np.isPlaying) ICON_PAUSE else ICON_PLAY) },
                                             width = expand(),
                                             height = expand(),
+                                            shape = shapes.full,
+                                            colors = PEACH_BUTTON,
                                         )
                                     }
                                     buttonGroupItem {
@@ -111,6 +119,8 @@ class NowPlayingTileService : TileService() {
                                             iconContent = { icon(ICON_NEXT) },
                                             width = expand(),
                                             height = expand(),
+                                            shape = shapes.large,
+                                            colors = PLUM_BUTTON,
                                         )
                                     }
                                 },
@@ -145,6 +155,19 @@ class NowPlayingTileService : TileService() {
             secondary = 0xFFD0BCFF.toInt().argb,
             onSurface = 0xFFE6E0E9.toInt().argb,
             onSurfaceVariant = 0xFFCAC4D0.toInt().argb,
+        )
+
+        private val PEACH_BUTTON = ButtonColors(
+            containerColor = 0xFFFFB59B.toInt().argb,
+            iconColor = 0xFF3D1D00.toInt().argb,
+            labelColor = 0xFF3D1D00.toInt().argb,
+            secondaryLabelColor = 0xFF3D1D00.toInt().argb,
+        )
+        private val PLUM_BUTTON = ButtonColors(
+            containerColor = 0xFF4A4458.toInt().argb,
+            iconColor = 0xFFE8DEF8.toInt().argb,
+            labelColor = 0xFFE8DEF8.toInt().argb,
+            secondaryLabelColor = 0xFFE8DEF8.toInt().argb,
         )
 
         fun requestUpdate(context: Context) {

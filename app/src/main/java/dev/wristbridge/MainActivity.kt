@@ -11,6 +11,13 @@ import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import dev.wristbridge.service.BridgeService
+import dev.wristbridge.tile.NowPlayingTileService
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import dev.wristbridge.pbap.ContactsRepository
+import dev.wristbridge.pbap.Phone
+import dev.wristbridge.ui.contacts.ContactDetailScreen
+import dev.wristbridge.ui.contacts.ContactsScreen
 import dev.wristbridge.ui.diagnostics.DiagnosticsScreen
 import dev.wristbridge.ui.home.HomeScreen
 import dev.wristbridge.ui.media.NowPlayingScreen
@@ -25,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NowPlayingTileService.requestUpdate(this) // the tile host caches layouts across app updates
         if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             BridgeService.start(this)
         } else {
@@ -35,7 +43,27 @@ class MainActivity : ComponentActivity() {
                 AppScaffold {
                     val nav = rememberSwipeDismissableNavController()
                     SwipeDismissableNavHost(navController = nav, startDestination = "home") {
-                        composable("home") { HomeScreen(onSetUp = { nav.navigate("media") }) }
+                        composable("home") {
+                            HomeScreen(
+                                onMusic = { nav.navigate("media") },
+                                onContacts = { nav.navigate("contacts") },
+                                onSettings = { nav.navigate("diagnostics") },
+                            )
+                        }
+                        composable("contacts") {
+                            ContactsScreen(
+                                onContact = { nav.navigate("contact/$it") },
+                                onRecent = { nav.navigate("recent/$it") },
+                            )
+                        }
+                        composable("contact/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { entry ->
+                            val contact = ContactsRepository.get(this@MainActivity).contacts.value.getOrNull(entry.arguments?.getInt("i") ?: -1)
+                            if (contact != null) ContactDetailScreen(contact.name, contact.numbers)
+                        }
+                        composable("recent/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { entry ->
+                            val call = ContactsRepository.get(this@MainActivity).recent.value.getOrNull(entry.arguments?.getInt("i") ?: -1)
+                            if (call != null) ContactDetailScreen(call.name ?: call.number, listOf(Phone("Phone", call.number)))
+                        }
                         composable("diagnostics") { DiagnosticsScreen() }
                         composable("media") { NowPlayingScreen() }
                     }

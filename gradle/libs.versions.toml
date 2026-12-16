@@ -7,6 +7,7 @@ coreKtx = "1.19.1"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
+wearInput = "1.2.0"
 tiles = "1.6.2"
 protolayout = "1.4.2"
 concurrentFutures = "1.3.0"
@@ -24,6 +25,7 @@ wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "tiles" }
 wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "protolayout" }
 wear-protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "protolayout" }
 concurrent-futures = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "concurrentFutures" }
+wear-input = { module = "androidx.wear:wear-input", version.ref = "wearInput" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

@@ -13,6 +13,9 @@ object BridgeState {
     internal val mutablePhoneName = MutableStateFlow<String?>(null)
     val phoneName: StateFlow<String?> = mutablePhoneName
 
+    internal val mutablePhoneAddress = MutableStateFlow<String?>(null)
+    val phoneAddress: StateFlow<String?> = mutablePhoneAddress
+
     internal val mutableNowPlaying = MutableStateFlow(NowPlaying.EMPTY)
     val nowPlaying: StateFlow<NowPlaying> = mutableNowPlaying
 }
