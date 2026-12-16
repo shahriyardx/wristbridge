@@ -1,5 +1,6 @@
 package dev.wristbridge.service
 
+import dev.wristbridge.ams.NowPlaying
 import dev.wristbridge.ble.LinkState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,4 +12,7 @@ object BridgeState {
 
     internal val mutablePhoneName = MutableStateFlow<String?>(null)
     val phoneName: StateFlow<String?> = mutablePhoneName
+
+    internal val mutableNowPlaying = MutableStateFlow(NowPlaying.EMPTY)
+    val nowPlaying: StateFlow<NowPlaying> = mutableNowPlaying
 }

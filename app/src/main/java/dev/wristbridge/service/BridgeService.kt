@@ -14,6 +14,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import dev.wristbridge.R
+import dev.wristbridge.ams.AmsClient
+import dev.wristbridge.ams.MediaSessionMirror
 import dev.wristbridge.ancs.AncsClient
 import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
@@ -31,6 +33,8 @@ class BridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var link: PhoneLink? = null
     private var ancs: AncsClient? = null
+    private var ams: AmsClient? = null
+    private var media: MediaSessionMirror? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,6 +59,14 @@ class BridgeService : Service() {
         val link = PhoneLink(this).also { link = it }
         val mirror = NotificationMirror(AndroidPoster(this) { true }) { emptySet() }
         ancs = AncsClient(link, mirror).also { it.start(scope) }
+        val ams = AmsClient(link).also { this.ams = it; it.start(scope) }
+        val media = MediaSessionMirror(this, ams).also { this.media = it }
+        scope.launch {
+            ams.nowPlaying.collect {
+                BridgeState.mutableNowPlaying.value = it
+                media.update(it)
+            }
+        }
         scope.launch {
             link.state.collect { state ->
                 BridgeState.mutableLink.value = state
@@ -69,6 +81,8 @@ class BridgeService : Service() {
 
     override fun onDestroy() {
         ancs?.stop()
+        ams?.stop()
+        media?.release()
         link?.close()
         scope.cancel()
         BridgeState.mutableLink.value = LinkState.Disconnected
