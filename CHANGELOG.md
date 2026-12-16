@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — 2026-12-16
+## 1.0.0 — 2026-12-17
 
 First release.
 
@@ -21,3 +21,7 @@ If you installed a build from source before, run `adb uninstall dev.wristbridge`
 - Find my watch / Find my iPhone; iPhone battery on the watch.
 - Change watch notifications, vibration, sync interval and accent colour from the iPhone.
 - Warns a day before free-signing expiry.
+
+### Known issues
+- Rarely, after the Bluetooth link reconnects in the background, the iPhone app's requests can be rejected ("The command is invalid") until the watch app restarts. Opening WristBridge on the watch fixes it. Watch logs now record the cause; please report it if you see it.
+- Replying to messages isn't possible (iOS doesn't allow it for accessories); sleep data isn't available on Galaxy watches.
