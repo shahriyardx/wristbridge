@@ -1,114 +1,240 @@
 import SwiftUI
 
+/// Settings laid out like the iOS Settings app: grouped list, coloured icon squares, detail pages.
 struct SettingsTab: View {
     @Environment(AppSettings.self) private var app
     @Environment(WatchSettings.self) private var watch
     @Environment(WatchLink.self) private var link
-    @Environment(HealthSync.self) private var health
-    @State private var showLog = false
-    @State private var confirmResync = false
-
-    private let metricNames = ["steps": "Steps", "heart_rate": "Heart rate", "distance": "Distance", "floors": "Floors"]
 
     var body: some View {
         @Bindable var app = app
         NavigationStack {
-            TabPage(title: "Settings") {
-                GlassSection(title: "Apple Health", symbol: "heart.fill",
-                             footer: "Turned-off metrics are not written to Apple Health. Re-syncing never creates duplicates.") {
-                    ForEach(AppSettings.allMetrics, id: \.self) { metric in
-                        Toggle(metricNames[metric] ?? metric, isOn: Binding(
-                            get: { app.enabledMetrics.contains(metric) },
-                            set: { on in if on { app.enabledMetrics.insert(metric) } else { app.enabledMetrics.remove(metric) } }
-                        ))
-                    }
-                    Divider()
-                    HStack {
-                        Text("Sync every")
+            List {
+                AppHeader(title: "Settings")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+
+                Section {
+                    HStack(spacing: 14) {
+                        SettingsIcon(symbol: "applewatch.side.right", color: .green)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(link.watchName ?? "Galaxy Watch").font(.body.weight(.semibold))
+                            Text(link.state.rawValue).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         Spacer()
-                        Picker("Sync every", selection: Binding(
-                            get: { watch.current?.healthIntervalMin ?? 15 },
-                            set: { minutes in Task { await watch.setInterval(minutes) } }
-                        )) {
-                            Text("15 min").tag(15)
-                            Text("30 min").tag(30)
-                            Text("1 hour").tag(60)
+                        if let battery = link.watchBattery {
+                            Label("\(battery)%", systemImage: "battery.75percent").font(.subheadline).foregroundStyle(.secondary)
                         }
-                        .labelsHidden()
                     }
-                    .disabled(watch.current == nil)
-                    Button("Re-sync everything from the watch") { confirmResync = true }
-                        .buttonStyle(.glass)
+                    .padding(.vertical, 4)
                 }
 
-                GlassSection(title: "Notifications on the watch", symbol: "bell.badge.fill") {
-                    if let current = watch.current {
-                        Toggle("Vibrate for iPhone alerts", isOn: Binding(
-                            get: { current.vibrate },
-                            set: { on in Task { await watch.setVibrate(on) } }
-                        ))
-                        if current.apps.isEmpty {
-                            Text("Apps appear here after they send a notification.").font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            Divider()
-                            ForEach(current.apps.sorted { $0.value.localizedCaseInsensitiveCompare($1.value) == .orderedAscending }, id: \.key) { id, name in
-                                Toggle(name, isOn: Binding(
-                                    get: { !(watch.current?.muted.contains(id) ?? false) },
-                                    set: { on in Task { await watch.setMuted(id, muted: !on) } }
-                                ))
-                            }
-                        }
-                    } else {
-                        Label(link.state == .ready ? "Loading…" : "Connect your watch to change these.", systemImage: "applewatch.side.right")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                Section {
+                    NavigationLink { HealthSettingsPage() } label: {
+                        SettingsRow(title: "Apple Health", symbol: "heart.fill", color: .red,
+                                    value: "\(app.enabledMetrics.count) of \(AppSettings.allMetrics.count)")
                     }
-                    if let error = watch.error {
-                        Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    NavigationLink { NotificationSettingsPage() } label: {
+                        SettingsRow(title: "Watch Notifications", symbol: "bell.badge.fill", color: .orange,
+                                    value: watch.current.map { "\($0.apps.count - $0.muted.count) apps" } ?? "")
                     }
                 }
 
-                GlassSection(title: "Files", symbol: "folder.fill",
-                             footer: "When off, everything saved from the watch goes to Files › WristBridge.") {
-                    Toggle("Save photos and videos to Photos", isOn: $app.saveMediaToPhotos)
-                    Toggle("Warn before sending videos", isOn: $app.warnBeforeVideo)
+                Section {
+                    Toggle(isOn: $app.saveMediaToPhotos) {
+                        SettingsRow(title: "Save to Photos", symbol: "photo.fill", color: .blue)
+                    }
+                    Toggle(isOn: $app.warnBeforeVideo) {
+                        SettingsRow(title: "Warn Before Videos", symbol: "film.fill", color: .indigo)
+                    }
+                } header: {
+                    Text("Files")
+                } footer: {
+                    Text("When Save to Photos is off, files from the watch go to Files › WristBridge.")
                 }
 
-                GlassSection(title: "Look", symbol: "paintpalette.fill", footer: "Applies to this app and the watch.") {
-                    Picker("Accent", selection: Binding(
+                Section {
+                    Picker(selection: Binding(
                         get: { app.accent },
                         set: { accent in
                             app.accent = accent
                             Task { await watch.setAccent(accent) }
                         }
                     )) {
-                        ForEach(AppSettings.accents, id: \.self) { Text($0.capitalized).tag($0) }
+                        ForEach(AppSettings.accents, id: \.self) { accent in
+                            Label {
+                                Text(accent.capitalized)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(AppSettings.color(for: accent))
+                            }
+                            .tag(accent)
+                        }
+                    } label: {
+                        SettingsRow(title: "Accent Colour", symbol: "paintpalette.fill", color: .pink)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("Look")
+                } footer: {
+                    Text("Applies to this app and the watch.")
                 }
 
-                GlassSection(title: "About", symbol: "info.circle.fill",
-                             footer: "WristBridge is open source (GPL-3.0). Free signing: reinstall from your Mac every 7 days.") {
-                    LabeledContent("Version", value: version)
-                    LabeledContent("Expires", value: ProvisioningExpiry.current()?.formatted(date: .abbreviated, time: .shortened) ?? "Unknown")
-                    LabeledContent("Watch", value: link.state.rawValue)
-                    Button("Link log") { showLog = true }.buttonStyle(.glass)
+                Section {
+                    SettingsRow(title: "Version", symbol: "info.circle.fill", color: .gray, value: version)
+                    SettingsRow(title: "Expires", symbol: "clock.fill", color: .gray,
+                                value: ProvisioningExpiry.current()?.formatted(date: .abbreviated, time: .shortened) ?? "Unknown")
+                    NavigationLink { LinkLogPage() } label: {
+                        SettingsRow(title: "Link Log", symbol: "waveform.path.ecg", color: .gray)
+                    }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("WristBridge is open source (GPL-3.0). With free signing, reinstall from your Mac every 7 days.")
                 }
             }
+            .listStyle(.insetGrouped)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .appHeaderNavigation(title: "Settings")
             .task(id: link.state) { if link.state == .ready { await watch.load() } }
-            .confirmationDialog("Re-sync all health data?", isPresented: $confirmResync) {
-                Button("Re-sync") { Task { await health.resync() } }
-            } message: {
-                Text("Everything the watch still has is sent again. Apple Health keeps one copy of each reading.")
-            }
-            .sheet(isPresented: $showLog) {
-                NavigationStack {
-                    List(LinkLog.shared.lines.reversed(), id: \.self) { Text($0).font(.caption.monospaced()) }
-                        .navigationTitle("Link log")
-                        .navigationBarTitleDisplayMode(.inline)
-                }
-            }
         }
     }
 
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+}
+
+/// The white symbol on a coloured rounded square, as in the iOS Settings app.
+struct SettingsIcon: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 29, height: 29)
+            .background(color, in: .rect(cornerRadius: 7, style: .continuous))
+    }
+}
+
+struct SettingsRow: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    var value: String? = nil
+
+    var body: some View {
+        HStack(spacing: 14) {
+            SettingsIcon(symbol: symbol, color: color)
+            Text(title)
+            if let value {
+                Spacer()
+                Text(value).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct HealthSettingsPage: View {
+    @Environment(AppSettings.self) private var app
+    @Environment(WatchSettings.self) private var watch
+    @Environment(HealthSync.self) private var health
+    @State private var confirmResync = false
+
+    private let metrics: [(id: String, name: String, symbol: String, color: Color)] = [
+        ("steps", "Steps", "figure.walk", .steps),
+        ("heart_rate", "Heart Rate", "heart.fill", .heart),
+        ("distance", "Distance", "map.fill", .distance),
+        ("floors", "Floors", "stairs", .floors),
+    ]
+
+    var body: some View {
+        @Bindable var app = app
+        List {
+            Section {
+                ForEach(metrics, id: \.id) { m in
+                    Toggle(isOn: Binding(
+                        get: { app.enabledMetrics.contains(m.id) },
+                        set: { on in if on { app.enabledMetrics.insert(m.id) } else { app.enabledMetrics.remove(m.id) } }
+                    )) {
+                        SettingsRow(title: m.name, symbol: m.symbol, color: m.color)
+                    }
+                }
+            } header: {
+                Text("Sync to Apple Health")
+            } footer: {
+                Text("Turned-off data isn't written to Apple Health.")
+            }
+
+            Section {
+                Picker("Sync Every", selection: Binding(
+                    get: { watch.current?.healthIntervalMin ?? 15 },
+                    set: { minutes in Task { await watch.setInterval(minutes) } }
+                )) {
+                    Text("15 Minutes").tag(15)
+                    Text("30 Minutes").tag(30)
+                    Text("1 Hour").tag(60)
+                }
+                .disabled(watch.current == nil)
+            } footer: {
+                Text("How often the watch offers new readings while your iPhone is nearby.")
+            }
+
+            Section {
+                Button("Re-sync Everything") { confirmResync = true }
+            } footer: {
+                Text("Sends everything the watch still has again. Apple Health keeps one copy of each reading.")
+            }
+        }
+        .navigationTitle("Apple Health")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Re-sync all health data?", isPresented: $confirmResync) {
+            Button("Re-sync") { Task { await health.resync() } }
+        }
+    }
+}
+
+private struct NotificationSettingsPage: View {
+    @Environment(WatchSettings.self) private var watch
+    @Environment(WatchLink.self) private var link
+
+    var body: some View {
+        List {
+            if let current = watch.current {
+                Section {
+                    Toggle(isOn: Binding(get: { current.vibrate }, set: { on in Task { await watch.setVibrate(on) } })) {
+                        SettingsRow(title: "Vibrate", symbol: "iphone.radiowaves.left.and.right", color: .orange)
+                    }
+                }
+                Section {
+                    if current.apps.isEmpty {
+                        Text("Apps appear here after they send a notification.").foregroundStyle(.secondary)
+                    }
+                    ForEach(current.apps.sorted { $0.value.localizedCaseInsensitiveCompare($1.value) == .orderedAscending }, id: \.key) { id, name in
+                        Toggle(name, isOn: Binding(
+                            get: { !(watch.current?.muted.contains(id) ?? false) },
+                            set: { on in Task { await watch.setMuted(id, muted: !on) } }
+                        ))
+                    }
+                } header: {
+                    Text("Show on Watch")
+                } footer: {
+                    if let error = watch.error { Text(error).foregroundStyle(.orange) }
+                }
+            } else {
+                Text(link.state == .ready ? "Loading…" : "Connect your watch to change these.").foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Watch Notifications")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await watch.load() }
+    }
+}
+
+private struct LinkLogPage: View {
+    var body: some View {
+        List(LinkLog.shared.lines.reversed(), id: \.self) { Text($0).font(.caption.monospaced()) }
+            .navigationTitle("Link Log")
+            .navigationBarTitleDisplayMode(.inline)
+    }
 }
