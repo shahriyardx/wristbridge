@@ -37,3 +37,8 @@ Shared fixtures live in `protocol/fixtures/` as hex text files; both test suites
 
 
 JSON payloads use compact encoding with sorted keys. Fixtures are space-separated hex of whole frames.
+
+File transfer details:
+- FILE_RESULT replying to FILE_PUT_BEGIN has `"id":"put"` and `"received":<bytes>`; the sender resumes from `received` by re-sending FILE_PUT_BEGIN with the same name/size and `offset` > 0.
+- FILE_END's `sha256` covers the whole file, also when a download resumed from an offset.
+- Delete works for the app's own files and media created by WristBridge; other media returns ok:false with an error.
