@@ -27,6 +27,14 @@ final class HealthSync {
     init(link: WatchLink, settings: AppSettings) {
         self.link = link
         self.settings = settings
+        #if DEBUG
+        if DemoData.isOn {
+            authorized = true
+            lastSync = .now.addingTimeInterval(-240)
+            syncedCount = 1_284
+            return
+        }
+        #endif
         authorized = HealthMapper.types.allSatisfy { store.authorizationStatus(for: $0) == .sharingAuthorized }
         Task {
             for await frame in link.frames() where frame.type == .healthAvailable {

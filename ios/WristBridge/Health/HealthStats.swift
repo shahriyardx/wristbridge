@@ -35,6 +35,13 @@ final class HealthStats {
 
     /// Failed reads (e.g. Health data is locked while the iPhone is) keep the values already shown.
     func refresh() async {
+        #if DEBUG
+        if DemoData.isOn {
+            steps = 5_632; distanceKm = 4.21; floors = 6
+            heart = DemoData.heart; week = DemoData.week
+            return
+        }
+        #endif
         let start = Calendar.current.startOfDay(for: .now)
         if let v = await sum(.stepCount, unit: .count(), from: start) { steps = v }
         if let v = await sum(.distanceWalkingRunning, unit: .meterUnit(with: .kilo), from: start) { distanceKm = v }

@@ -61,6 +61,9 @@ final class FileTransfers {
         self.settings = settings
         jobs.onError = { [weak self] in self?.message = $0.localizedDescription }
         #if DEBUG
+        if DemoData.isOn { items = DemoData.files }
+        #endif
+        #if DEBUG
         // `-demoTransfer YES` fakes a running upload so the transfer bar can be screenshotted without a watch.
         if UserDefaults.standard.bool(forKey: "demoTransfer") {
             jobs.enqueue("demo") { [jobs] in
@@ -101,6 +104,9 @@ final class FileTransfers {
     // MARK: Actions
 
     func refresh() async {
+        #if DEBUG
+        if DemoData.isOn { return }
+        #endif
         loading = true
         defer { loading = false }
         do {

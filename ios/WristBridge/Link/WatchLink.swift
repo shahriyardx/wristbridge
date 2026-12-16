@@ -31,6 +31,14 @@ final class WatchLink: NSObject {
 
     override init() {
         super.init()
+        #if DEBUG
+        if DemoData.isOn {
+            state = .ready
+            watchName = "Galaxy Watch7"
+            watchBattery = 76
+            return
+        }
+        #endif
         bulk.onClose = { [weak self] in
             // Only the L2CAP channel dropped: reopen it while the GATT link is still up.
             guard let self, self.state == .ready, let psm = self.l2capPSM, let peripheral = self.peripheral else { return }
@@ -91,6 +99,7 @@ final class WatchLink: NSObject {
     /// Re-discovers and re-subscribes. If the watch app restarted (e.g. was updated) while the Bluetooth link
     /// stayed up, the watch lost our subscription without iOS noticing; this restores it. Harmless otherwise.
     func revalidate() {
+        guard central != nil else { return }  // demo mode has no Bluetooth manager
         guard let peripheral, peripheral.state == .connected else {
             if central.state == .poweredOn { findWatch() }
             return

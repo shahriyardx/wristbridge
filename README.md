@@ -29,6 +29,16 @@ Samsung Galaxy Watches only officially work with Android phones. **WristBridge**
   <img src="docs/assets/screenshots/watch-camera.png" width="220" alt="Camera shutter for the iPhone Camera app">
 </p>
 
+<p align="center">
+  <img src="docs/assets/screenshots/iphone-watch.png" width="180" alt="iPhone app: watch status, quick actions and today's activity">
+  &nbsp;
+  <img src="docs/assets/screenshots/iphone-health.png" width="180" alt="iPhone app: steps, heart rate and the last 7 days">
+  &nbsp;
+  <img src="docs/assets/screenshots/iphone-files.png" width="180" alt="iPhone app: files on the watch">
+  &nbsp;
+  <img src="docs/assets/screenshots/iphone-settings.png" width="180" alt="iPhone app: settings">
+</p>
+
 ## Before you start
 
 - A **Galaxy Watch4 or newer** (Wear OS 4+).

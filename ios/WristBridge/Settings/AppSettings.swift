@@ -58,6 +58,9 @@ final class WatchSettings {
 
     init(link: WatchLink, app: AppSettings) {
         self.link = link
+        #if DEBUG
+        if DemoData.isOn { current = DemoData.watchSettings; return }
+        #endif
         // The iPhone's accent wins: after each (re)connect, push it if the watch shows something else.
         Task { [weak self] in
             for await frame in link.frames() where frame.type == .hello {
@@ -77,6 +80,9 @@ final class WatchSettings {
     }
 
     func load() async {
+        #if DEBUG
+        if DemoData.isOn { return }
+        #endif
         do {
             current = try await link.request(Frame.json(.settingsGet, [String: Int]()), expecting: .settings).decode(WatchSettingsDTO.self)
             error = nil
