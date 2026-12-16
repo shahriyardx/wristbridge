@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import dev.wristbridge.R
+import kotlinx.coroutines.launch
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.service.BridgeState
 import dev.wristbridge.ui.components.PairEnd
@@ -60,6 +62,7 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
         TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Logo() }
             item { StatusCard() }
+            item { FinishSetupCard() }
             item { NowPlayingCard(onMusic) }
             item { HealthPausedCard() }
             item { HealthCard(onHealth) }
@@ -95,6 +98,49 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
                     ) { PairLabel(R.drawable.ic_play, "Music") }
                 }
             }
+        }
+    }
+}
+
+/** Asks for health and file access until both are granted, so no adb is needed. */
+@Composable
+private fun FinishSetupCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun next() = dev.wristbridge.pairing.SetupPermissions.nextStep {
+        context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(next()) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        step = next()
+        if (step == null) scope.launch { dev.wristbridge.health.PassiveCollector.register(context) }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        step = next()
+        onPauseOrDispose { }
+    }
+    val pending = step ?: return
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(colors.primaryContainer)
+            .clickable { launcher.launch(pending) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.onPrimaryContainer)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("Finish setup", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.onPrimaryContainer)
+            Text(
+                if (pending.size == 1) "Allow health in the background" else "Allow health and photos",
+                fontSize = 12.sp,
+                color = colors.onPrimaryContainer,
+            )
         }
     }
 }
