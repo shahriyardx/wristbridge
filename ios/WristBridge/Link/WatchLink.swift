@@ -78,6 +78,17 @@ final class WatchLink: NSObject {
         try await task.value
     }
 
+    /// Re-discovers and re-subscribes. If the watch app restarted (e.g. was updated) while the Bluetooth link
+    /// stayed up, the watch lost our subscription without iOS noticing; this restores it. Harmless otherwise.
+    func revalidate() {
+        guard let peripheral, peripheral.state == .connected else {
+            if central.state == .poweredOn { findWatch() }
+            return
+        }
+        LinkLog.shared.append("revalidate")
+        peripheral.discoverServices([Self.service])
+    }
+
     enum LinkError: LocalizedError {
         case notConnected, writeFailed, timeout
         var errorDescription: String? {

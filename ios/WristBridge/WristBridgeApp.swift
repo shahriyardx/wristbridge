@@ -9,6 +9,7 @@ struct WristBridgeApp: App {
     @State private var health: HealthSync
     @State private var files: FileTransfers
     @State private var extras: Extras
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let settings = AppSettings()
@@ -30,6 +31,7 @@ struct WristBridgeApp: App {
                 .environment(health)
                 .environment(files)
                 .environment(extras)
+                .onChange(of: scenePhase) { if scenePhase == .active { link.revalidate() } }
         }
     }
 }
