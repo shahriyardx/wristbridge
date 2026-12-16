@@ -1,0 +1,136 @@
+package dev.wristbridge.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import dev.wristbridge.R
+import dev.wristbridge.ble.LinkState
+import dev.wristbridge.service.BridgeState
+import dev.wristbridge.ui.components.PairEnd
+import dev.wristbridge.ui.components.PairStart
+import dev.wristbridge.ui.components.cookieShape
+
+@Composable
+fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit) {
+    val listState = rememberTransformingLazyColumnState()
+    ScreenScaffold(
+        scrollState = listState,
+        edgeButton = {
+            EdgeButton(onClick = onSettings, buttonSize = EdgeButtonSize.Small) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings")
+            }
+        },
+    ) { padding ->
+        TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { Logo() }
+            item { StatusCard() }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = onMusic,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
+                    ) { PairLabel(R.drawable.ic_play, "Music") }
+                    Button(
+                        onClick = onContacts,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairEnd,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    ) { PairLabel(R.drawable.ic_person, "People") }
+                }
+            }
+        }
+    }
+}
+
+/** The app mark (watch ring + phone, as on the launcher icon) and name; fills the narrow top of the round screen. */
+@Composable
+private fun Logo() {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).clip(cookieShape(bumps = 8, depth = 0.07f)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("WristBridge", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun PairLabel(icon: Int, text: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun StatusCard() {
+    val link by BridgeState.link.collectAsStateWithLifecycle()
+    val name by BridgeState.phoneName.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.colorScheme
+    val (label, dot) = when {
+        name == null -> "Not paired" to colors.outline
+        link is LinkState.Connected -> "Connected" to colors.tertiary
+        else -> "Reconnecting…" to colors.secondary
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(colors.surfaceContainer)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (link is LinkState.Connected) colors.tertiary else colors.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_phone),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (link is LinkState.Connected) colors.onTertiary else colors.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(name ?: "iPhone", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(6.dp))
+                Text(label, fontSize = 13.sp, color = if (dot == colors.outline) colors.onSurfaceVariant else dot)
+            }
+        }
+    }
+}
