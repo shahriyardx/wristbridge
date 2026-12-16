@@ -114,7 +114,7 @@ private fun ProgressRing(np: NowPlaying) {
     val track = MaterialTheme.colorScheme.surfaceContainer
     val fill = MaterialTheme.colorScheme.secondary
     Canvas(Modifier.fillMaxSize().padding(5.dp)) {
-        val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+        val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
         drawArc(track, 0f, 360f, false, style = stroke)
         if (progress > 0f) drawArc(fill, -90f, 360f * progress, false, style = stroke)
     }
@@ -125,11 +125,10 @@ private fun Player(np: NowPlaying, send: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            "${np.player.ifEmpty { "Music" }} · iPhone".uppercase(),
+            np.player.ifBlank { "Music" },
             color = colors.secondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -149,17 +148,11 @@ private fun Player(np: NowPlaying, send: (Int) -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.width(150.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SkipButton(R.drawable.ic_prev, "Previous") { send(AmsCommand.PREVIOUS_TRACK) }
             PlayPauseCookie(np.isPlaying) { send(if (np.isPlaying) AmsCommand.PAUSE else AmsCommand.PLAY) }
             SkipButton(R.drawable.ic_next, "Next") { send(AmsCommand.NEXT_TRACK) }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_volume), null, Modifier.size(12.dp), tint = colors.outline)
-            Spacer(Modifier.width(4.dp))
-            Text("Turn bezel for volume", fontSize = 11.sp, color = colors.outline)
         }
     }
 }
@@ -170,12 +163,11 @@ private fun SkipButton(icon: Int, label: String, onClick: () -> Unit) {
         Modifier
             .size(48.dp)
             .clip(Squircle)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Icon(painterResource(icon), null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
