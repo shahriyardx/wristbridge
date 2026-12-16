@@ -50,6 +50,7 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     @Volatile private var subscriber: BluetoothDevice? = null
     @Volatile private var mtu = 23
     private val assembler = FrameAssembler()
+    private val prepared = mutableListOf<Pair<Int, ByteArray>>()
     private val notificationSent = Channel<Int>(Channel.CONFLATED)
     private val sendLock = Mutex()
     private var advertising = false
@@ -69,10 +70,33 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
             preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray,
         ) {
             val ok = characteristic.uuid == LinkUuids.CONTROL
-            if (ok) synchronized(assembler) { assembler.feed(value) }.forEach { _incoming.tryEmit(it) }
-            if (responseNeeded) {
-                server?.sendResponse(device, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, offset, null)
+            Log.d(TAG, "write ${value.size} B prepared=$preparedWrite offset=$offset ok=$ok")
+            if (ok) {
+                if (preparedWrite) {
+                    // Long write: iOS sends pieces first and commits them with an execute request.
+                    synchronized(prepared) { prepared.add(offset to value) }
+                } else {
+                    synchronized(assembler) { assembler.feed(value) }.forEach { _incoming.tryEmit(it) }
+                }
             }
+            if (responseNeeded) {
+                // A Prepare Write Response must echo the value back, or iOS reports "invalid PDU".
+                server?.sendResponse(
+                    device, requestId,
+                    if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE,
+                    offset, if (preparedWrite) value else null,
+                )
+            }
+        }
+
+        override fun onExecuteWrite(device: BluetoothDevice, requestId: Int, execute: Boolean) {
+            val pieces = synchronized(prepared) { prepared.toList().also { prepared.clear() } }
+            Log.d(TAG, "execute=$execute pieces=${pieces.size}")
+            if (execute) {
+                val whole = pieces.sortedBy { it.first }.fold(ByteArray(0)) { acc, (_, bytes) -> acc + bytes }
+                synchronized(assembler) { assembler.feed(whole) }.forEach { _incoming.tryEmit(it) }
+            }
+            server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
         }
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
