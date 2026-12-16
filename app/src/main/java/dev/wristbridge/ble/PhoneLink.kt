@@ -40,7 +40,10 @@ class PhoneLink(private val context: Context) {
                 BluetoothProfile.STATE_CONNECTED -> g.requestMtu(512)
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     queue.clear()
-                    _state.value = LinkState.Connecting // autoConnect keeps retrying
+                    g.close()
+                    if (gatt === g) gatt = null
+                    // Direct connect failed or the link dropped: wait in the background until the iPhone is back.
+                    address?.let { open(it, autoConnect = true) }
                 }
             }
         }
@@ -74,19 +77,28 @@ class PhoneLink(private val context: Context) {
         }
     }
 
+    @Volatile private var address: String? = null
+
+    /** Connects directly first (fast when the iPhone is near), then falls back to background autoConnect. */
     fun connect(address: String) {
         close()
-        val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(address)
-        _state.value = LinkState.Connecting
-        @Suppress("DEPRECATION") // the non-deprecated overload needs API 37; minSdk is 33
-        gatt = device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
+        this.address = address
+        open(address, autoConnect = false)
     }
 
     fun close() {
+        address = null
         queue.clear()
         gatt?.close()
         gatt = null
         _state.value = LinkState.Disconnected
+    }
+
+    private fun open(address: String, autoConnect: Boolean) {
+        val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(address)
+        _state.value = LinkState.Connecting
+        @Suppress("DEPRECATION") // the non-deprecated overload needs API 37; minSdk is 33
+        gatt = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
     }
 
     /** Returns the GATT status (0 = success) or a [GattQueue] error code. */

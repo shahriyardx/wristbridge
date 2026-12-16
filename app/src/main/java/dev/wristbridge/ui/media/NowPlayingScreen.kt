@@ -88,8 +88,12 @@ fun NowPlayingScreen() {
                 .focusable(),
             contentAlignment = Alignment.Center,
         ) {
-            ProgressRing(np)
-            if (np.isEmpty) EmptyState() else Player(np, send)
+            if (np.isEmpty) {
+                EmptyState()
+            } else {
+                ProgressRing(np)
+                Player(np, send)
+            }
         }
     }
 }
