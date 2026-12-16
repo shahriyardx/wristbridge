@@ -26,6 +26,7 @@ import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.camera.CameraRemote
 import dev.wristbridge.health.HealthStore
 import dev.wristbridge.health.HealthSyncHandler
 import dev.wristbridge.health.PassiveCollector
@@ -112,6 +113,7 @@ class BridgeService : Service() {
         val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
         val bulk = L2capServer(this, scope).also { this.bulk = it }
         gattServer.l2capPsm = bulk.start()
+        CameraRemote(gattServer, bulk, scope).start()
         scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
         val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer).also { it.start(scope) }
         scope.launch { healthSync.paused.collect { BridgeState.mutableHealthPaused.value = it } }

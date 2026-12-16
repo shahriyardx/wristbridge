@@ -41,7 +41,7 @@ import dev.wristbridge.ui.components.PairStart
 import dev.wristbridge.ui.components.cookieShape
 
 @Composable
-fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit, onFindPhone: () -> Unit, onSettings: () -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(
         scrollState = listState,
@@ -69,6 +69,22 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
                         shape = PairEnd,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
                     ) { PairLabel(R.drawable.ic_person, "People") }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = onCamera,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    ) { PairLabel(R.drawable.ic_camera, "Camera") }
+                    Button(
+                        onClick = onFindPhone,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairEnd,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
+                    ) { PairLabel(R.drawable.ic_find, "Find iPhone") }
                 }
             }
         }
