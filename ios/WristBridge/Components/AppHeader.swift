@@ -3,7 +3,7 @@ import SwiftUI
 /// App Store-style header: small caption, big bold title and a round watch button on the same line.
 /// It scrolls with the content; the compact navigation bar only appears once it has scrolled away.
 struct AppHeader<Accessory: View>: View {
-    let caption: String
+    var caption: String? = nil
     let title: String
     @ViewBuilder var accessory: () -> Accessory
     @Environment(WatchLink.self) private var link
@@ -12,9 +12,11 @@ struct AppHeader<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(caption.uppercased())
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                if let caption {
+                    Text(caption.uppercased())
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
                 Text(title)
                     .font(.largeTitle.bold())
             }
@@ -48,7 +50,7 @@ struct AppHeader<Accessory: View>: View {
 }
 
 extension AppHeader where Accessory == EmptyView {
-    init(caption: String, title: String) {
+    init(caption: String? = nil, title: String) {
         self.init(caption: caption, title: title) { EmptyView() }
     }
 }
@@ -88,7 +90,3 @@ private struct AppHeaderNavigation: ViewModifier {
     }
 }
 
-extension Date {
-    /// "TUESDAY, 16 DECEMBER" style caption, like the App Store's Today tab.
-    var headerCaption: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
-}

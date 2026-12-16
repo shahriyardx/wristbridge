@@ -11,7 +11,7 @@ struct HealthTab: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    AppHeader(caption: Date.now.headerCaption, title: "Health")
+                    AppHeader(title: "Health")
                     if !sync.authorized { permissionCard }
                     today
                     heartCard

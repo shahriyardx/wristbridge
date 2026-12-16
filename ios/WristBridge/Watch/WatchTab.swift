@@ -8,7 +8,7 @@ struct WatchTab: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    AppHeader(caption: Date.now.headerCaption, title: "Watch")
+                    AppHeader(title: "Watch")
                     if let expiry = ProvisioningExpiry.current(), ProvisioningExpiry.shouldWarn(expiry: expiry) {
                         Label("WristBridge expires \(expiry.formatted(.relative(presentation: .named))). Reinstall from your Mac.",
                               systemImage: "clock.badge.exclamationmark")
