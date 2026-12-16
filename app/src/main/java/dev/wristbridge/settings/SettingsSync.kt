@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-val ACCENTS = setOf("lavender", "peach", "mint")
+val ACCENTS = setOf("blurple", "lavender", "peach", "mint")
 val HEALTH_INTERVALS = setOf(15, 30, 60)
 
 data class WatchSettings(val vibrate: Boolean, val muted: Set<String>, val apps: Map<String, String>, val healthIntervalMin: Int, val accent: String)

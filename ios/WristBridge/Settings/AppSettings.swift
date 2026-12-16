@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable
 final class AppSettings {
     nonisolated static let allMetrics = ["steps", "heart_rate", "distance", "floors"]
-    nonisolated static let accents = ["lavender", "peach", "mint"]
+    nonisolated static let accents = ["blurple", "lavender", "peach", "mint"]
 
     var enabledMetrics: Set<String> { didSet { defaults.set(Array(enabledMetrics), forKey: "enabledMetrics") } }
     var saveMediaToPhotos: Bool { didSet { defaults.set(saveMediaToPhotos, forKey: "saveMediaToPhotos") } }
@@ -19,14 +19,15 @@ final class AppSettings {
         enabledMetrics = Set(defaults.stringArray(forKey: "enabledMetrics") ?? Self.allMetrics)
         saveMediaToPhotos = defaults.object(forKey: "saveMediaToPhotos") as? Bool ?? true
         warnBeforeVideo = defaults.object(forKey: "warnBeforeVideo") as? Bool ?? true
-        accent = defaults.string(forKey: "accent") ?? "lavender"
+        accent = defaults.string(forKey: "accent") ?? "blurple"
     }
 
     var accentColor: Color {
         switch accent {
         case "peach": .peach
         case "mint": .mint
-        default: .lavender
+        case "lavender": .lavender
+        default: .blurple
         }
     }
 

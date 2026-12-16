@@ -39,4 +39,9 @@ class SettingsJsonTest {
         assertEquals(60, update.healthIntervalMin)
         assertEquals("peach", update.accent)
     }
+
+    @Test
+    fun `blurple accent accepted`() {
+        assertEquals("blurple", parseSettingsSet(JSONObject().put("accent", "blurple")).accent)
+    }
 }

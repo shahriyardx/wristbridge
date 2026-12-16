@@ -28,7 +28,7 @@ class SettingsStore(private val context: Context) {
     val vibrate: Flow<Boolean> = context.dataStore.data.map { it[VIBRATE] ?: true }
     val seenApps: Flow<Map<String, String>> = context.dataStore.data.map { decodeSeenApps(it[SEEN].orEmpty()) }
     val healthIntervalMin: Flow<Int> = context.dataStore.data.map { it[HEALTH_INTERVAL] ?: 15 }
-    val accent: Flow<String> = context.dataStore.data.map { it[ACCENT] ?: "lavender" }
+    val accent: Flow<String> = context.dataStore.data.map { it[ACCENT] ?: "blurple" }
 
     suspend fun apply(update: SettingsUpdate) = context.dataStore.edit { prefs ->
         update.vibrate?.let { prefs[VIBRATE] = it }

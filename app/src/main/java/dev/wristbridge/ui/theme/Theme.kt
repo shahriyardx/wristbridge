@@ -17,6 +17,9 @@ val OnMint = Color(0xFF00382A)
 val Plum = Color(0xFF4A4458)
 val OnPlum = Color(0xFFE8DEF8)
 val Missed = Color(0xFFFFB4AB)
+// Blurple (#5865F2) lifted for contrast on the black watch screen.
+val Blurple = Color(0xFF8C97FF)
+val OnBlurple = Color(0xFF0B1257)
 
 private val WristBridgeColors = ColorScheme(
     primary = Lavender,
@@ -48,11 +51,12 @@ private val WristBridgeColors = ColorScheme(
 fun WristBridgeTheme(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val accent by androidx.compose.runtime.remember { dev.wristbridge.settings.SettingsStore(context).accent }
-        .collectAsState(initial = "lavender")
+        .collectAsState(initial = "blurple")
     val colors = when (accent) {
         "peach" -> WristBridgeColors.copy(primary = Peach, onPrimary = OnPeach)
         "mint" -> WristBridgeColors.copy(primary = Mint, onPrimary = OnMint)
-        else -> WristBridgeColors
+        "lavender" -> WristBridgeColors
+        else -> WristBridgeColors.copy(primary = Blurple, onPrimary = OnBlurple)
     }
     MaterialTheme(colorScheme = colors, content = content)
 }
