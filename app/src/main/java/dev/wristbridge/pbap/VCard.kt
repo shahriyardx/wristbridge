@@ -77,15 +77,17 @@ private fun toEntry(props: List<Pair<String, String>>): VCardEntry {
 }
 
 private fun decode(value: String, params: List<String>): String {
-    if (params.none { it.equals("ENCODING=QUOTED-PRINTABLE", true) }) return value
+    // vCard 2.1 also allows the bare form ";QUOTED-PRINTABLE".
+    if (params.none { it.equals("ENCODING=QUOTED-PRINTABLE", true) || it.equals("QUOTED-PRINTABLE", true) }) return value
     val charset = params.firstOrNull { it.startsWith("CHARSET=", true) }?.substringAfter('=')
         ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
     val out = ByteArrayOutputStream()
     var i = 0
     while (i < value.length) {
         val c = value[i]
-        if (c == '=' && i + 2 <= value.lastIndex) {
-            out.write(value.substring(i + 1, i + 3).toInt(16))
+        val hex = if (c == '=' && i + 2 <= value.lastIndex) value.substring(i + 1, i + 3).toIntOrNull(16) else null
+        if (hex != null) {
+            out.write(hex)
             i += 3
         } else {
             out.write(c.code)

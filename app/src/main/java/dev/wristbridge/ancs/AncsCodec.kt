@@ -60,6 +60,12 @@ class DataSourceAssembler {
         return tryParse()
     }
 
+    /** Every complete response in the buffer after adding [chunk]; iOS can pack two into one notification. */
+    fun feedAll(chunk: ByteArray): List<AncsResponse> {
+        buffer += chunk
+        return generateSequence { tryParse() }.toList()
+    }
+
     fun reset() {
         buffer = ByteArray(0)
     }

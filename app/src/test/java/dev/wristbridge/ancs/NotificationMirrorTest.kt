@@ -22,10 +22,10 @@ class NotificationMirrorTest {
     private var muted = emptySet<String>()
     private val mirror = NotificationMirror(poster) { muted }
 
-    private fun attrs(uid: Long, title: String = "Alice", appId: String = "com.apple.MobileSMS") =
+    private fun attrs(uid: Long, title: String = "Alice", appId: String = "com.apple.MobileSMS", message: String = "Hi") =
         AncsResponse.NotificationAttrs(
             uid,
-            mapOf(0 to appId, 1 to title, 2 to "", 3 to "Hi", 5 to "20261216T183405", 6 to "", 7 to "Clear"),
+            mapOf(0 to appId, 1 to title, 2 to "", 3 to message, 5 to "20261216T183405", 6 to "", 7 to "Clear"),
         )
 
     @Test
@@ -149,5 +149,14 @@ class NotificationMirrorTest {
         mirror.onDisconnect()
         mirror.onEvent(NotificationEvent(ADDED, FLAG_PRE_EXISTING, AncsCategory.SOCIAL, 9))
         assertEquals(true, mirror.hasPending())
+    }
+
+    @Test
+    fun `two messages from the same sender in the same second both show`() {
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 1))
+        mirror.onAttrs(attrs(1, message = "Are you coming?"), "Messages")
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 2))
+        mirror.onAttrs(attrs(2, message = "Call me"), "Messages")
+        assertEquals(2, poster.posted.map { it.key }.distinct().size)
     }
 }

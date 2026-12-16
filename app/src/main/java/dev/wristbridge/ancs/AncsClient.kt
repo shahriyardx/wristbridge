@@ -56,7 +56,7 @@ class AncsClient(
                 link.notifications.collect { (uuid, bytes) ->
                     when (uuid) {
                         Uuids.ANCS_NOTIFICATION_SOURCE -> onNotificationSource(bytes)
-                        Uuids.ANCS_DATA_SOURCE -> assembler.feed(bytes)?.let { onResponse(it) }
+                        Uuids.ANCS_DATA_SOURCE -> assembler.feedAll(bytes).forEach { onResponse(it) }
                     }
                 }
             },
