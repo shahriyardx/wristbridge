@@ -86,7 +86,14 @@ final class WatchLink: NSObject {
             return
         }
         LinkLog.shared.append("revalidate")
-        peripheral.discoverServices([Self.service])
+        // Re-writing the subscription makes the watch see us again after it restarted; toggling forces a real
+        // CCCD write. The bulk channel is left alone, so a transfer in progress keeps going.
+        if let events = peripheral.services?.first(where: { $0.uuid == Self.service })?.characteristics?.first(where: { $0.uuid == Self.events }) {
+            peripheral.setNotifyValue(false, for: events)
+            peripheral.setNotifyValue(true, for: events)
+        } else {
+            peripheral.discoverServices([Self.service])
+        }
     }
 
     enum LinkError: LocalizedError {
@@ -236,7 +243,7 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
         case Self.l2capPsm where value.count >= 2:
             let psm = UInt16(value[value.startIndex]) | UInt16(value[value.startIndex + 1]) << 8
             l2capPSM = psm
-            if psm != 0 { peripheral.openL2CAPChannel(psm) }
+            if psm != 0 && !bulk.isOpen { peripheral.openL2CAPChannel(psm) }
         case Self.events:
             for frame in assembler.feed(value) {
                 if frame.type == .hello, let hello = try? frame.decode(Hello.self) { watchBattery = hello.battery }

@@ -20,3 +20,6 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
       - name: Unit tests, lint and build
         run: ./gradlew testDebugUnitTest lint assembleDebug
+      # Release builds are shrunk with R8; build one so a stripped class fails here, not on a watch.
+      - name: Shrunk release build
+        run: ./gradlew assembleRelease -Pwb.testRelease

@@ -31,7 +31,7 @@ struct FilesTab: View {
                 if let activity = files.activity {
                     HStack(spacing: 12) {
                         ProgressView(value: files.progress ?? 0).tint(settings.accentColor)
-                        Text(activity).font(.footnote).lineLimit(1)
+                        Text(files.jobs.waiting > 0 ? "\(activity) · \(files.jobs.waiting) waiting" : activity).font(.footnote).lineLimit(1)
                         Button("Cancel", systemImage: "xmark") { files.cancel() }.labelStyle(.iconOnly)
                     }
                     .padding(16)

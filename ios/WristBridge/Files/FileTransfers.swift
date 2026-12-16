@@ -47,18 +47,23 @@ final class IncomingFile {
 final class FileTransfers {
     private(set) var items: [WatchFile] = []
     private(set) var loading = false
-    private(set) var progress: Double?
-    private(set) var activity: String?
+    /// Transfers share one Bluetooth channel, so they run one after another.
+    let jobs = JobQueue()
+    var progress: Double? {
+        get { jobs.progress }
+        set { jobs.progress = newValue }
+    }
+    var activity: String? { jobs.current }
     var message: String?
 
     @ObservationIgnored private let link: WatchLink
     @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private var current: Task<Void, Never>?
     nonisolated static let chunkSize = 16 * 1024
 
     init(link: WatchLink, settings: AppSettings) {
         self.link = link
         self.settings = settings
+        jobs.onError = { [weak self] in self?.message = $0.localizedDescription }
     }
 
     // MARK: Pure helpers (tested)
@@ -145,19 +150,13 @@ final class FileTransfers {
     }
 
     func cancel() {
-        current?.cancel()
+        jobs.cancelCurrent()
     }
 
     // MARK: Transfers
 
     private func run(_ title: String, _ work: @escaping @MainActor () async throws -> Void) {
-        current?.cancel()
-        current = Task {
-            activity = title
-            progress = 0
-            defer { activity = nil; progress = nil }
-            do { try await work() } catch is CancellationError {} catch { message = error.localizedDescription }
-        }
+        jobs.enqueue(title, work)
     }
 
     /// Sends in 16 KiB chunks; after a drop, asks the watch how much it has and resumes from there (up to 3 tries).

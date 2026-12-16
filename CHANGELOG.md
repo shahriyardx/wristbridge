@@ -4,6 +4,8 @@
 
 First release.
 
+If you installed a build from source before, run `adb uninstall dev.wristbridge` before installing the release APK (it's signed with a different key).
+
 ### Watch app (no iPhone app needed)
 - iPhone notifications on the watch, with their actions (Clear, Decline…); mute apps per app.
 - Calls ring and play on the watch (built-in hands-free; Wear OS handles audio).
@@ -15,7 +17,7 @@ First release.
 
 ### iPhone app (optional)
 - Steps, heart rate, distance and floors to Apple Health, in the background, without duplicates.
-- Send photos and videos to the watch; save watch files to Photos or Files; delete.
+- Send photos and videos to the watch; save watch files to Photos or Files; delete. Transfers queue up and run one at a time.
 - Find my watch / Find my iPhone; iPhone battery on the watch.
 - Change watch notifications, vibration, sync interval and accent colour from the iPhone.
 - Warns a day before free-signing expiry.

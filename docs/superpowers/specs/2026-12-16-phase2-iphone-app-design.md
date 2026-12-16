@@ -9,7 +9,7 @@ Phase 1 made a Galaxy Watch usable with an iPhone with no iPhone app: notificati
 
 ## Verified facts
 
-- HealthKit works with the owner's **free** Apple ID team `YOUR_TEAM_ID`: a spike (`/Users/shahriyar/dev/apps/healthkit-spike`) signed with `com.apple.developer.healthkit`, got authorization and wrote a step sample (2026-12-16).
+- HealthKit works with the owner's **free** Apple ID team `YOUR_TEAM_ID`: a spike (`../healthkit-spike`) signed with `com.apple.developer.healthkit`, got authorization and wrote a step sample (2026-12-16).
 - iPhone: iPhone17,2, UDID `YOUR-IPHONE-UDID`, iOS 26+. Mac: Xcode 27.3, `xcodegen` installed. Owner trusted the dev certificate on the phone.
 - Free signing: the app expires 7 days after each install; re-install from the Mac re-signs it. Phase 1 features keep working without the iPhone app.
 - Watch: Galaxy Watch7 SM-L310, Wear OS 6 / Android 16 (SDK 36). Phase 1 app `dev.wristbridge` (Kotlin, Wear Compose M3, palette lavender `#D0BCFF` / peach `#FFB59B` / mint `#9CF2C8` on black). The watch and iPhone already share a DUAL (classic + LE) bond; the watch is LE central to the iPhone for ANCS/AMS.
