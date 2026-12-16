@@ -1,6 +1,8 @@
 package dev.wristbridge.extras
 
+import android.Manifest
 import android.app.NotificationChannel
+import android.content.pm.PackageManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -35,6 +37,8 @@ object FindWatch {
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Find my watch", NotificationManager.IMPORTANCE_HIGH))
         val stop = PendingIntent.getBroadcast(context, 0, Intent(context, StopReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+        // Without notification permission it still rings; there's just no "Found it" button.
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         runCatching {
             manager.notify(
                 NOTIFICATION_ID,

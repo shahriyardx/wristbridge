@@ -84,7 +84,7 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = PairEnd,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
-                    ) { PairLabel(R.drawable.ic_find, "Find iPhone") }
+                    ) { PairLabel(R.drawable.ic_find, "Find") }
                 }
             }
         }
