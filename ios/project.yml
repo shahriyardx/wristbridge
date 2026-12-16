@@ -1,0 +1,60 @@
+name: WristBridge
+options:
+  bundleIdPrefix: dev.wristbridge
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: YOUR_TEAM_ID
+    CODE_SIGN_STYLE: Automatic
+targets:
+  WristBridge:
+    type: application
+    platform: iOS
+    sources: [WristBridge]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.wristbridge.ios
+        PRODUCT_NAME: WristBridge
+        CODE_SIGN_ENTITLEMENTS: WristBridge/WristBridge.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_KEY_CFBundleDisplayName: WristBridge
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "WristBridge talks to your Galaxy Watch over Bluetooth."
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "WristBridge checks what it already synced to Apple Health."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "WristBridge saves steps, heart rate and more from your watch to Apple Health."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Files from your watch are saved to your library."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to send to your watch."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+    info:
+      path: WristBridge/Info.plist
+      properties:
+        UIBackgroundModes: [bluetooth-central]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+  WristBridgeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - WristBridgeTests
+      - path: ../protocol/fixtures
+        buildPhase: resources
+    dependencies:
+      - target: WristBridge
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/WristBridge.app/WristBridge
+schemes:
+  WristBridge:
+    build:
+      targets:
+        WristBridge: all
+        WristBridgeTests: [test]
+    test:
+      targets: [WristBridgeTests]

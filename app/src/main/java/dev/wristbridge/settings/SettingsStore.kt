@@ -12,6 +12,8 @@ private val Context.dataStore by preferencesDataStore("settings")
 private val MUTED = stringSetPreferencesKey("muted_apps")
 private val VIBRATE = booleanPreferencesKey("vibrate")
 private val SEEN = stringSetPreferencesKey("seen_apps")
+private val HEALTH_INTERVAL = androidx.datastore.preferences.core.intPreferencesKey("health_interval_min")
+private val ACCENT = androidx.datastore.preferences.core.stringPreferencesKey("accent")
 
 // NUL never appears in iOS bundle ids or display names.
 private const val SEP = '\u0000'
@@ -25,6 +27,15 @@ class SettingsStore(private val context: Context) {
     val mutedApps: Flow<Set<String>> = context.dataStore.data.map { it[MUTED].orEmpty() }
     val vibrate: Flow<Boolean> = context.dataStore.data.map { it[VIBRATE] ?: true }
     val seenApps: Flow<Map<String, String>> = context.dataStore.data.map { decodeSeenApps(it[SEEN].orEmpty()) }
+    val healthIntervalMin: Flow<Int> = context.dataStore.data.map { it[HEALTH_INTERVAL] ?: 15 }
+    val accent: Flow<String> = context.dataStore.data.map { it[ACCENT] ?: "lavender" }
+
+    suspend fun apply(update: SettingsUpdate) = context.dataStore.edit { prefs ->
+        update.vibrate?.let { prefs[VIBRATE] = it }
+        update.muted?.let { prefs[MUTED] = it }
+        update.healthIntervalMin?.let { prefs[HEALTH_INTERVAL] = it }
+        update.accent?.let { prefs[ACCENT] = it }
+    }
 
     suspend fun setMuted(appId: String, muted: Boolean) = context.dataStore.edit {
         val current = it[MUTED].orEmpty()

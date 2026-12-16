@@ -267,3 +267,33 @@ Shared fixtures live in `protocol/fixtures/` as hex text files; both test suites
 - [ ] **Step 1:** Run checklist on device: everything in Tasks 4–13 plus Phase 1 regression (notification arrives, music tile works, contacts load, a call rings on the watch).
 - [ ] **Step 2:** Watch: `./gradlew lint testDebugUnitTest assembleRelease`; iPhone: `xcodebuild test` and device build. All pass.
 - [ ] **Step 3:** Commit `docs: phase 2 checklist and README`.
+
+---
+
+## Addendum (owner request 2026-12-16: "do everything possible")
+
+Protocol additions (also in protocol/README.md):
+
+| Type | Name | Dir | Payload |
+|---|---|---|---|
+| 0x40 | SETTINGS_GET | P→W | `{}` |
+| 0x41 | SETTINGS | W→P | `{"vibrate":true,"muted":["com.apple.MobileSMS"],"apps":{"com.apple.MobileSMS":"Messages"},"healthIntervalMin":15,"accent":"lavender"}` |
+| 0x42 | SETTINGS_SET | P→W | any subset of SETTINGS' writable keys: `vibrate`, `muted`, `healthIntervalMin` (15/30/60), `accent` (`lavender`/`peach`/`mint`) |
+
+### Task 15: iPhone Health dashboard
+- Create `ios/WristBridge/Health/HealthStats.swift` (`struct HeartSummary { min, avg, max: Double; static func from(_ bpm: [Double]) -> HeartSummary? }`, HealthKit queries: today's step/distance/floor sums, today's HR samples, 7-day daily step totals via `HKStatisticsCollectionQuery`), test `HealthStatsTests` (`testHeartSummary`, `testEmptyHeartSummaryIsNil`).
+- Rewrite `HealthTab.swift`: steps ring (goal 10 000), distance/floors tiles, Swift Charts HR line with min/avg/max, 7-day bar chart, sync card.
+
+### Task 16: Watch Health screen + tile + Home card
+- Create `health/TodaySummary.kt` (`data class TodaySummary(steps: Long, distanceM: Double, floors: Double, latestBpm: Double?, minBpm: Double?, maxBpm: Double?)`, `fun summarize(samples: List<HealthSample>, since: Long): TodaySummary`), test `TodaySummaryTest`; `HealthStore.since(ms)`.
+- `ui/health/HealthScreen.kt` (steps ring, HR, distance, floors, last sync), `tile/HealthTileService.kt`, Home Health card → route `health`.
+
+### Task 17: Settings over the link (watch)
+- `settings/SettingsSyncHandler.kt`: SETTINGS_GET → SETTINGS; SETTINGS_SET → `SettingsStore` updates → SETTINGS. `SettingsStore` gains `healthIntervalMin`, `accent`. `HealthSyncHandler` reads the interval; `WristBridgeTheme` reads the accent.
+- Test `SettingsJsonTest` (`toJson`/`applySet` round trip, invalid interval ignored, unknown accent ignored).
+
+### Task 18: iPhone Settings tab
+- `ios/WristBridge/Settings/AppSettings.swift` (`@Observable` local prefs: enabled metrics, save destination, warn before video, accent) + `WatchSettings` (GET/SET over the link); `SettingsTab.swift` sections Health, Watch notifications, Files, Look, About. HealthSync skips disabled metrics; "Re-sync from start" resets the cursor (sync identifiers prevent duplicates).
+- Test `AppSettingsTests` (`testDisabledMetricFiltered`).
+
+### Task 19: Review + checklist update

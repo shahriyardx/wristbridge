@@ -26,9 +26,19 @@ import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.extras.FindWatch
+import dev.wristbridge.files.FileProvider
+import dev.wristbridge.link.FrameType
+import dev.wristbridge.files.FilesHandler
+import dev.wristbridge.health.HealthStore
+import dev.wristbridge.health.HealthSyncHandler
+import dev.wristbridge.health.PassiveCollector
+import dev.wristbridge.link.L2capServer
+import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
 import dev.wristbridge.settings.SettingsStore
+import dev.wristbridge.settings.SettingsSyncHandler
 import dev.wristbridge.tile.NowPlayingTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +57,8 @@ class BridgeService : Service() {
     private var ancs: AncsClient? = null
     private var ams: AmsClient? = null
     private var media: MediaSessionMirror? = null
+    private var gattServer: WatchGattServer? = null
+    private var bulk: L2capServer? = null
     @Volatile private var muted = emptySet<String>()
     @Volatile private var vibrate = true
 
@@ -101,6 +113,25 @@ class BridgeService : Service() {
             link.state.first { it is LinkState.Connected }
             BridgeState.phoneAddress.value?.let { ContactsRepository.get(this@BridgeService).refresh(it) }
         }
+        scope.launch { PassiveCollector.register(this@BridgeService) }
+        val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
+        val bulk = L2capServer(this, scope).also { this.bulk = it }
+        gattServer.l2capPsm = bulk.start()
+        FilesHandler(FileProvider(this), gattServer, bulk, scope).start()
+        scope.launch {
+            gattServer.incoming.collect { frame ->
+                when (frame.type) {
+                    FrameType.FIND_WATCH -> if (frame.json().optBoolean("on")) FindWatch.start(this@BridgeService) else FindWatch.stop(this@BridgeService)
+                    FrameType.PHONE_BATTERY -> frame.json().let {
+                        BridgeState.mutablePhoneBattery.value = it.optInt("level") to it.optBoolean("charging")
+                    }
+                }
+            }
+        }
+        scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
+        val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer, settings.healthIntervalMin).also { it.start(scope) }
+        SettingsSyncHandler(settings, gattServer).start(scope)
+        scope.launch { healthSync.paused.collect { BridgeState.mutableHealthPaused.value = it } }
         ContextCompat.registerReceiver(
             this, bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -110,7 +141,15 @@ class BridgeService : Service() {
     /** Bluetooth off kills every GATT client; reconnect once the adapter is back on. */
     private val bluetoothOn = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) reconnect()
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
+                // Bluetooth off kills the GATT server, advertising and the L2CAP socket too.
+                gattServer?.let { server ->
+                    server.stop()
+                    server.start()
+                    bulk?.let { b -> b.stop(); server.l2capPsm = b.start() }
+                }
+                reconnect()
+            }
         }
     }
 
@@ -136,6 +175,8 @@ class BridgeService : Service() {
 
     override fun onDestroy() {
         if (link != null) unregisterReceiver(bluetoothOn)
+        gattServer?.stop()
+        bulk?.stop()
         ancs?.stop()
         ams?.stop()
         media?.release()

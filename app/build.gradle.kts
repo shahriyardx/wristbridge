@@ -16,6 +16,8 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    sourceSets["test"].resources.srcDir("../protocol/fixtures")
 }
 
 dependencies {
@@ -32,7 +34,10 @@ dependencies {
     implementation(libs.concurrent.futures)
     implementation(libs.wear.input)
     implementation(libs.datastore.preferences)
+    implementation(libs.health.services)
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.3.0")
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
 }

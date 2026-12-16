@@ -39,9 +39,12 @@ import dev.wristbridge.service.BridgeState
 import dev.wristbridge.ui.components.PairEnd
 import dev.wristbridge.ui.components.PairStart
 import dev.wristbridge.ui.components.cookieShape
+import dev.wristbridge.ui.health.StepRing
+import dev.wristbridge.ui.health.rememberTodaySummary
+import androidx.compose.foundation.clickable
 
 @Composable
-fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit, onFindPhone: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(
         scrollState = listState,
@@ -54,6 +57,8 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
         TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Logo() }
             item { StatusCard() }
+            item { HealthPausedCard() }
+            item { HealthCard(onHealth) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
@@ -70,7 +75,66 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
                     ) { PairLabel(R.drawable.ic_person, "People") }
                 }
             }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = onCamera,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    ) { PairLabel(R.drawable.ic_camera, "Camera") }
+                    Button(
+                        onClick = onFindPhone,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = PairEnd,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
+                    ) { PairLabel(R.drawable.ic_find, "Find") }
+                }
+            }
         }
+    }
+}
+
+/** Today's steps and heart rate at a glance; opens the Health screen. */
+@Composable
+private fun HealthCard(onClick: () -> Unit) {
+    val (summary, _) = rememberTodaySummary()
+    val locale = dev.wristbridge.ui.health.currentLocale()
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(colors.surfaceContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            StepRing(summary?.steps ?: 0, 40.dp, 5.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("%,d steps".format(locale, summary?.steps ?: 0), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(summary?.latestBpm?.let { "♥ ${it.toInt()} bpm" } ?: "Health", fontSize = 13.sp, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+/** Shown when the iPhone app hasn't synced health data for a day (e.g. its 7-day signature expired). */
+@Composable
+private fun HealthPausedCard() {
+    val paused by BridgeState.healthPaused.collectAsStateWithLifecycle()
+    if (!paused) return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text("Health sync paused", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text("Open WristBridge on iPhone", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
 
@@ -99,9 +163,10 @@ private fun StatusCard() {
     val link by BridgeState.link.collectAsStateWithLifecycle()
     val name by BridgeState.phoneName.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    val battery by BridgeState.phoneBattery.collectAsStateWithLifecycle()
     val (label, dot) = when {
         name == null -> "Not paired" to colors.outline
-        link is LinkState.Connected -> "Connected" to colors.tertiary
+        link is LinkState.Connected -> (battery?.let { (level, charging) -> "Connected · $level%" + if (charging) " ⚡" else "" } ?: "Connected") to colors.tertiary
         else -> "Reconnecting…" to colors.secondary
     }
     Row(

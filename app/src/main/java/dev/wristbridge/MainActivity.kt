@@ -3,6 +3,13 @@ package dev.wristbridge
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import dev.wristbridge.link.Frame
+import dev.wristbridge.link.FrameType
+import dev.wristbridge.link.WatchGattServer
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -20,6 +27,8 @@ import dev.wristbridge.pbap.ContactsRepository
 import dev.wristbridge.pbap.Phone
 import dev.wristbridge.ui.contacts.ContactDetailScreen
 import dev.wristbridge.ui.contacts.ContactsScreen
+import dev.wristbridge.ui.camera.CameraScreen
+import dev.wristbridge.ui.health.HealthScreen
 import dev.wristbridge.ui.diagnostics.DiagnosticsScreen
 import dev.wristbridge.ui.onboarding.OnboardingScreen
 import dev.wristbridge.ui.settings.SettingsScreen
@@ -52,11 +61,19 @@ class MainActivity : ComponentActivity() {
             WristBridgeTheme {
                 AppScaffold {
                     val nav = rememberSwipeDismissableNavController()
-                    SwipeDismissableNavHost(navController = nav, startDestination = if (isPaired()) "home" else "onboarding") {
+                    SwipeDismissableNavHost(navController = nav, startDestination = when {
+                            !isPaired() -> "onboarding"
+                            intent.getStringExtra(EXTRA_ROUTE) == "camera" -> "camera"
+                            intent.getStringExtra(EXTRA_ROUTE) == "health" -> "health"
+                            else -> "home"
+                        }) {
                         composable("home") {
                             HomeScreen(
                                 onMusic = { nav.navigate("media") },
                                 onContacts = { nav.navigate("contacts") },
+                                onCamera = { nav.navigate("camera") },
+                                onFindPhone = { findPhone() },
+                                onHealth = { nav.navigate("health") },
                                 onSettings = { nav.navigate("settings") },
                             )
                         }
@@ -77,6 +94,8 @@ class MainActivity : ComponentActivity() {
                             if (call != null) ContactDetailScreen(call.name ?: call.number, listOf(Phone("Phone", call.number)))
                         }
                         composable("diagnostics") { DiagnosticsScreen() }
+                        composable("camera") { CameraScreen() }
+                        composable("health") { HealthScreen() }
                         composable("settings") {
                             SettingsScreen(onPairAgain = { nav.navigate("pair-again") }, onDiagnostics = { nav.navigate("diagnostics") })
                         }
@@ -93,5 +112,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Asks the iPhone app to post a loud notification; needs the app installed (it can be in the background). */
+    private fun findPhone() {
+        lifecycleScope.launch {
+            val sent = WatchGattServer.active?.send(Frame.json(FrameType.FIND_PHONE, JSONObject())) == true
+            Toast.makeText(
+                this@MainActivity,
+                if (sent) "Ringing your iPhone" else "Open WristBridge on iPhone once",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    companion object {
+        const val EXTRA_ROUTE = "route"
     }
 }

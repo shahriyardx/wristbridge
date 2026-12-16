@@ -20,6 +20,24 @@ On the iPhone, open Settings > Bluetooth, tap ⓘ next to the watch and turn on:
 - **Share System Notifications** (notifications)
 - **Sync Contacts** (contacts and recent calls)
 
+## iPhone app (optional)
+
+`ios/` holds a SwiftUI app (iOS 26, Liquid Glass) that adds:
+
+- **Apple Health sync**: steps, heart rate, distance and floors from the watch, in the background while nearby.
+- **Files**: browse watch files, send photos/videos to the watch, save watch files to the iPhone.
+- **Find my watch / Find iPhone**, and the iPhone's battery on the watch.
+
+The watch's **Camera** screen is a Bluetooth shutter for the iPhone's own Camera app; it needs no iPhone app.
+
+Build and install with a free Apple ID (re-run every 7 days, the app warns a day before it expires):
+
+```
+ios/install.sh
+```
+
+Requires Xcode, `xcodegen` (`brew install xcodegen`), and the iPhone connected with Developer Mode on.
+
 ## Build and install
 
 Requires JDK 17 and the Android SDK (compileSdk 37). The watch must have Wireless debugging on and be
