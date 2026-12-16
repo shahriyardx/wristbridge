@@ -28,6 +28,7 @@ import dev.wristbridge.pbap.Phone
 import dev.wristbridge.ui.contacts.ContactDetailScreen
 import dev.wristbridge.ui.contacts.ContactsScreen
 import dev.wristbridge.ui.camera.CameraScreen
+import dev.wristbridge.ui.health.HealthScreen
 import dev.wristbridge.ui.diagnostics.DiagnosticsScreen
 import dev.wristbridge.ui.onboarding.OnboardingScreen
 import dev.wristbridge.ui.settings.SettingsScreen
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     SwipeDismissableNavHost(navController = nav, startDestination = when {
                             !isPaired() -> "onboarding"
                             intent.getStringExtra(EXTRA_ROUTE) == "camera" -> "camera"
+                            intent.getStringExtra(EXTRA_ROUTE) == "health" -> "health"
                             else -> "home"
                         }) {
                         composable("home") {
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
                                 onContacts = { nav.navigate("contacts") },
                                 onCamera = { nav.navigate("camera") },
                                 onFindPhone = { findPhone() },
+                                onHealth = { nav.navigate("health") },
                                 onSettings = { nav.navigate("settings") },
                             )
                         }
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("diagnostics") { DiagnosticsScreen() }
                         composable("camera") { CameraScreen() }
+                        composable("health") { HealthScreen() }
                         composable("settings") {
                             SettingsScreen(onPairAgain = { nav.navigate("pair-again") }, onDiagnostics = { nav.navigate("diagnostics") })
                         }

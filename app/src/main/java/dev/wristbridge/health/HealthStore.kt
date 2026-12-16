@@ -45,6 +45,11 @@ class HealthStore private constructor(context: Context) :
             }
         }
 
+    fun since(ms: Long): List<HealthSample> =
+        readableDatabase.rawQuery("SELECT id, type, start, `end`, value, acked FROM samples WHERE `end` >= ? ORDER BY id", arrayOf(ms.toString())).use { c ->
+            buildList { while (c.moveToNext()) add(HealthSample(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getDouble(4), c.getInt(5) == 1)) }
+        }
+
     override fun ack(upTo: Long) {
         writableDatabase.execSQL("UPDATE samples SET acked = 1 WHERE id <= ?", arrayOf(upTo))
         prefs.edit().putLong(KEY_LAST_ACK, System.currentTimeMillis()).apply()

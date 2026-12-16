@@ -39,9 +39,12 @@ import dev.wristbridge.service.BridgeState
 import dev.wristbridge.ui.components.PairEnd
 import dev.wristbridge.ui.components.PairStart
 import dev.wristbridge.ui.components.cookieShape
+import dev.wristbridge.ui.health.StepRing
+import dev.wristbridge.ui.health.rememberTodaySummary
+import androidx.compose.foundation.clickable
 
 @Composable
-fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit, onFindPhone: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit, onFindPhone: () -> Unit, onHealth: () -> Unit, onSettings: () -> Unit) {
     val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(
         scrollState = listState,
@@ -55,6 +58,7 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
             item { Logo() }
             item { StatusCard() }
             item { HealthPausedCard() }
+            item { HealthCard(onHealth) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
@@ -87,6 +91,31 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
                     ) { PairLabel(R.drawable.ic_find, "Find") }
                 }
             }
+        }
+    }
+}
+
+/** Today's steps and heart rate at a glance; opens the Health screen. */
+@Composable
+private fun HealthCard(onClick: () -> Unit) {
+    val (summary, _) = rememberTodaySummary()
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(colors.surfaceContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            StepRing(summary?.steps ?: 0, 40.dp, 5.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("%,d steps".format(java.util.Locale.getDefault(), summary?.steps ?: 0), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(summary?.latestBpm?.let { "♥ ${it.toInt()} bpm" } ?: "Health", fontSize = 13.sp, color = colors.onSurfaceVariant)
         }
     }
 }
