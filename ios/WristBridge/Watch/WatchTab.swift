@@ -1,0 +1,62 @@
+import SwiftUI
+
+struct WatchTab: View {
+    @Environment(WatchLink.self) private var link
+    @State private var showLog = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    StatusCard(link: link)
+                }
+                .padding()
+            }
+            .navigationTitle("Watch")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Diagnostics", systemImage: "waveform.path.ecg") { showLog = true }
+                }
+            }
+            .sheet(isPresented: $showLog) { LogSheet() }
+        }
+    }
+}
+
+private struct StatusCard: View {
+    let link: WatchLink
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(.quaternary, lineWidth: 8)
+                Circle()
+                    .trim(from: 0, to: Double(link.watchBattery ?? 0) / 100)
+                    .stroke(Color.mint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "applewatch.side.right").font(.title2)
+            }
+            .frame(width: 72, height: 72)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(link.watchName ?? "Galaxy Watch").font(.title3.bold())
+                Label(link.state.rawValue, systemImage: link.state == .ready ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                    .foregroundStyle(link.state == .ready ? Color.mint : .secondary)
+                if let battery = link.watchBattery {
+                    Text("Battery \(battery)%").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+        }
+        .padding(20)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+}
+
+private struct LogSheet: View {
+    var body: some View {
+        NavigationStack {
+            List(LinkLog.shared.lines.reversed(), id: \.self) { Text($0).font(.caption.monospaced()) }
+                .navigationTitle("Link log")
+        }
+    }
+}

@@ -11,6 +11,10 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.os.ParcelUuid
 import android.content.Context
 import android.os.BatteryManager
 import dev.wristbridge.ble.Uuids
@@ -47,6 +51,8 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     private val assembler = FrameAssembler()
     private val notificationSent = Channel<Int>(Channel.CONFLATED)
     private val sendLock = Mutex()
+    private var advertising = false
+    private val advertiseCallback = object : AdvertiseCallback() {}
 
     private val callback = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
@@ -89,6 +95,7 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     }
 
     fun start() {
+        active = this
         val manager = context.getSystemService(BluetoothManager::class.java)
         val gattServer = manager.openGattServer(context, callback) ?: return
         events = BluetoothGattCharacteristic(
@@ -103,10 +110,13 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
         }
         gattServer.addService(service)
         server = gattServer
+        setAdvertising(true)
     }
 
     fun stop() {
+        if (active === this) active = null
         unsubscribe()
+        setAdvertising(false)
         server?.close()
         server = null
     }
@@ -124,7 +134,28 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
         true
     }
 
+    /** Low-power advertising lets the iPhone app find this service; off while the app is connected. */
+    private fun setAdvertising(on: Boolean) {
+        val advertiser = context.getSystemService(BluetoothManager::class.java).adapter?.bluetoothLeAdvertiser ?: return
+        if (on == advertising) return
+        advertising = on
+        if (on) {
+            advertiser.startAdvertising(
+                AdvertiseSettings.Builder()
+                    .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER)
+                    .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW)
+                    .setConnectable(true)
+                    .build(),
+                AdvertiseData.Builder().addServiceUuid(ParcelUuid(LinkUuids.SERVICE)).setIncludeDeviceName(false).build(),
+                advertiseCallback,
+            )
+        } else {
+            advertiser.stopAdvertising(advertiseCallback)
+        }
+    }
+
     private fun subscribe(device: BluetoothDevice) {
+        setAdvertising(false)
         subscriber = device
         synchronized(assembler) { assembler.reset() }
         _phoneAppConnected.value = true
@@ -137,5 +168,11 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     private fun unsubscribe() {
         subscriber = null
         _phoneAppConnected.value = false
+        if (server != null) setAdvertising(true)
+    }
+
+    companion object {
+        /** The running server, for diagnostics. */
+        @Volatile var active: WatchGattServer? = null
     }
 }

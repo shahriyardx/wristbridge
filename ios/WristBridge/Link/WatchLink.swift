@@ -1,0 +1,193 @@
+@preconcurrency import CoreBluetooth
+import Foundation
+import Observation
+
+/// The iPhone's side of the link: a background-capable Bluetooth central talking to the watch's WristBridge service.
+@MainActor @Observable
+final class WatchLink: NSObject {
+    enum State: String { case off = "Bluetooth off", searching = "Searching", connecting = "Connecting", ready = "Connected" }
+
+    static let service = CBUUID(string: "6E1A0001-7A6B-4C8E-9F3B-57A1B2C3D4E5")
+    static let control = CBUUID(string: "6E1A0002-7A6B-4C8E-9F3B-57A1B2C3D4E5")
+    static let events = CBUUID(string: "6E1A0003-7A6B-4C8E-9F3B-57A1B2C3D4E5")
+    static let l2capPsm = CBUUID(string: "6E1A0004-7A6B-4C8E-9F3B-57A1B2C3D4E5")
+    private static let restoreId = "dev.wristbridge.central"
+    private static let savedPeripheralKey = "watchPeripheral"
+
+    private(set) var state: State = .off
+    private(set) var watchName: String?
+    private(set) var watchBattery: Int?
+    private(set) var l2capPSM: UInt16?
+    private(set) var peripheral: CBPeripheral?
+
+    @ObservationIgnored private var central: CBCentralManager!
+    @ObservationIgnored private var controlChar: CBCharacteristic?
+    @ObservationIgnored private let assembler = FrameAssembler()
+    @ObservationIgnored private var subscribers: [UUID: AsyncStream<Frame>.Continuation] = [:]
+    @ObservationIgnored private var writeWaiter: CheckedContinuation<Void, Error>?
+    @ObservationIgnored private var sendTail: Task<Void, Error>?
+
+    override init() {
+        super.init()
+        central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreId])
+    }
+
+    /// A stream of every frame from the watch; each caller gets its own stream.
+    func frames() -> AsyncStream<Frame> {
+        let id = UUID()
+        return AsyncStream { continuation in
+            subscribers[id] = continuation
+            continuation.onTermination = { _ in Task { @MainActor in self.subscribers[id] = nil } }
+        }
+    }
+
+    /// Sends a frame, one write-with-response per chunk; sends are serialized.
+    func send(_ frame: Frame) async throws {
+        let previous = sendTail
+        let task = Task { @MainActor in
+            _ = try? await previous?.value
+            guard state == .ready, let peripheral, let controlChar else { throw LinkError.notConnected }
+            for chunk in frame.chunks(max: peripheral.maximumWriteValueLength(for: .withResponse)) {
+                try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                    writeWaiter = c
+                    peripheral.writeValue(chunk, for: controlChar, type: .withResponse)
+                }
+            }
+        }
+        sendTail = task
+        try await task.value
+    }
+
+    enum LinkError: Error { case notConnected, writeFailed }
+
+    // MARK: - Finding the watch
+
+    private func findWatch() {
+        if let saved = UserDefaults.standard.string(forKey: Self.savedPeripheralKey).flatMap(UUID.init(uuidString:)),
+           let known = central.retrievePeripherals(withIdentifiers: [saved]).first {
+            connect(known)
+        } else if let connected = central.retrieveConnectedPeripherals(withServices: [Self.service]).first {
+            connect(connected)
+        } else {
+            state = .searching
+            central.scanForPeripherals(withServices: [Self.service])
+            LinkLog.shared.append("scanning")
+        }
+    }
+
+    private func connect(_ p: CBPeripheral) {
+        central.stopScan()
+        peripheral = p
+        p.delegate = self
+        watchName = p.name
+        state = .connecting
+        // A pending connect never times out: iOS completes it (and relaunches us) when the watch is back.
+        central.connect(p)
+        LinkLog.shared.append("connect \(p.identifier.uuidString.prefix(8))")
+    }
+
+    private func reset() {
+        controlChar = nil
+        l2capPSM = nil
+        assembler.reset()
+        writeWaiter?.resume(throwing: LinkError.notConnected)
+        writeWaiter = nil
+    }
+}
+
+extension WatchLink: @MainActor CBCentralManagerDelegate {
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        LinkLog.shared.append("central \(central.state.rawValue)")
+        if central.state == .poweredOn {
+            if let peripheral { connect(peripheral) } else { findWatch() }
+        } else {
+            state = .off
+            reset()
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        LinkLog.shared.append("restored by iOS")
+        if let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first {
+            peripheral = restored
+            restored.delegate = self
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        connect(peripheral)
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedPeripheralKey)
+        LinkLog.shared.append("connected")
+        peripheral.discoverServices([Self.service])
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        LinkLog.shared.append("connect failed: \(error?.localizedDescription ?? "?")")
+        connect(peripheral)
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        LinkLog.shared.append("disconnected")
+        reset()
+        connect(peripheral)
+    }
+}
+
+extension WatchLink: @MainActor CBPeripheralDelegate {
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard let service = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
+            LinkLog.shared.append("WristBridge service not found")
+            return
+        }
+        peripheral.discoverCharacteristics([Self.control, Self.events, Self.l2capPsm], for: service)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        for c in service.characteristics ?? [] {
+            switch c.uuid {
+            case Self.control: controlChar = c
+            case Self.events: peripheral.setNotifyValue(true, for: c)
+            case Self.l2capPsm: peripheral.readValue(for: c)
+            default: break
+            }
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if characteristic.uuid == Self.events, characteristic.isNotifying {
+            state = .ready
+            LinkLog.shared.append("ready")
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard let value = characteristic.value else { return }
+        switch characteristic.uuid {
+        case Self.l2capPsm where value.count >= 2:
+            l2capPSM = UInt16(value[value.startIndex]) | UInt16(value[value.startIndex + 1]) << 8
+        case Self.events:
+            for frame in assembler.feed(value) {
+                if frame.type == .hello, let hello = try? frame.decode(Hello.self) { watchBattery = hello.battery }
+                LinkLog.shared.append("rx \(frame.type)")
+                subscribers.values.forEach { $0.yield(frame) }
+            }
+        default: break
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        let waiter = writeWaiter
+        writeWaiter = nil
+        if let error { waiter?.resume(throwing: error) } else { waiter?.resume() }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        reset()
+        peripheral.discoverServices([Self.service])
+    }
+}
+
+private struct Hello: Decodable { let v: Int; let battery: Int }

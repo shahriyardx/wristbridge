@@ -3,7 +3,7 @@ import SwiftUI
 struct RootView: View {
     var body: some View {
         TabView {
-            Tab("Watch", systemImage: "applewatch.side.right") { Placeholder(title: "Watch") }
+            Tab("Watch", systemImage: "applewatch.side.right") { WatchTab() }
             Tab("Health", systemImage: "heart.fill") { Placeholder(title: "Health") }
             Tab("Camera", systemImage: "camera.fill") { Placeholder(title: "Camera") }
             Tab("Files", systemImage: "folder.fill") { Placeholder(title: "Files") }
