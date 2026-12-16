@@ -1,0 +1,21 @@
+# Changelog
+
+## 1.0.0 — 2026-12-16
+
+First release.
+
+### Watch app (no iPhone app needed)
+- iPhone notifications on the watch, with their actions (Clear, Decline…); mute apps per app.
+- Calls ring and play on the watch (built-in hands-free; Wear OS handles audio).
+- Music control for whatever plays on the iPhone: Now Playing screen, tile, and the watch's media controls.
+- iPhone contacts and recent calls, with tap to call.
+- Camera shutter for the iPhone Camera app (Bluetooth remote), with a 3-second timer.
+- Home with iPhone status, a mini player, today's steps and heart rate; Health screen and tile.
+- Setup on the watch: make visible, pair in iPhone Settings, allow notifications, finish setup.
+
+### iPhone app (optional)
+- Steps, heart rate, distance and floors to Apple Health, in the background, without duplicates.
+- Send photos and videos to the watch; save watch files to Photos or Files; delete.
+- Find my watch / Find my iPhone; iPhone battery on the watch.
+- Change watch notifications, vibration, sync interval and accent colour from the iPhone.
+- Warns a day before free-signing expiry.
