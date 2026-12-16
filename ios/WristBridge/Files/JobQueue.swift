@@ -9,7 +9,8 @@ final class JobQueue {
     private var pending = 0
     /// Jobs queued behind the running one.
     var waiting: Int { max(pending - 1, 0) }
-    var progress: Double?
+    /// Set by a job once it knows what it's moving; nil while preparing.
+    var transfer: TransferProgress?
     @ObservationIgnored var onError: ((Error) -> Void)?
 
     @ObservationIgnored private var tail: Task<Void, Never>?
@@ -22,10 +23,10 @@ final class JobQueue {
             await previous?.value
             let job = Task {
                 current = title
-                progress = 0
+                transfer = nil
                 do { try await work() } catch is CancellationError {} catch { onError?(error) }
                 current = nil
-                progress = nil
+                transfer = nil
             }
             running = job
             await job.value
