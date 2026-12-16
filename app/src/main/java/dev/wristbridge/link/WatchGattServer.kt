@@ -139,7 +139,13 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
                     kotlinx.coroutines.delay(50L * (attempt + 1))
                 }
             }
-            if (!sent) ok = false
+            if (!sent) {
+                // Later chunks would be misread as a new frame; drop the connection so both assemblers reset.
+                server?.cancelConnection(device)
+                unsubscribe()
+                ok = false
+                break
+            }
         }
         ok
     }

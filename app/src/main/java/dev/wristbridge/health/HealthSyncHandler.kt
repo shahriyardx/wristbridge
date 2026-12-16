@@ -8,7 +8,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,12 +35,13 @@ class HealthSyncHandler(
             server.incoming.collect { frame ->
                 when (frame.type) {
                     FrameType.HEALTH_REQUEST -> {
-                        val req = frame.json()
+                        val req = runCatching { frame.json() }.getOrNull() ?: return@collect
                         val (samples, last) = batcher.batch(req.optLong("after"), req.optInt("max", 50).coerceIn(1, 200))
                         server.send(Frame.json(FrameType.HEALTH_BATCH, batchJson(samples, last, store.storeId)))
                     }
                     FrameType.HEALTH_ACK -> {
-                        batcher.ack(frame.json().optLong("upTo"))
+                        val ack = runCatching { frame.json() }.getOrNull() ?: return@collect
+                        batcher.ack(ack.optLong("upTo"))
                         batcher.prune(System.currentTimeMillis())
                         refreshPaused()
                     }
@@ -50,10 +50,11 @@ class HealthSyncHandler(
         }
         scope.launch {
             // While the iPhone app is connected, announce new data now and every 15 minutes.
-            server.phoneAppConnected.collectLatest { connected ->
+            // A new interval from the iPhone restarts the loop at once instead of after the current wait.
+            kotlinx.coroutines.flow.combine(server.phoneAppConnected, intervalMin) { c, i -> c to i }.collectLatest { (connected, minutes) ->
                 while (connected) {
                     server.send(Frame.json(FrameType.HEALTH_AVAILABLE, JSONObject().put("upTo", store.latestId())))
-                    delay(intervalMin.first() * 60_000L)
+                    delay(minutes * 60_000L)
                 }
             }
         }

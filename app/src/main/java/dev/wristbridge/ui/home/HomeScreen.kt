@@ -99,6 +99,7 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
 @Composable
 private fun HealthCard(onClick: () -> Unit) {
     val (summary, _) = rememberTodaySummary()
+    val locale = dev.wristbridge.ui.health.currentLocale()
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -114,7 +115,7 @@ private fun HealthCard(onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text("%,d steps".format(java.util.Locale.getDefault(), summary?.steps ?: 0), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("%,d steps".format(locale, summary?.steps ?: 0), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(summary?.latestBpm?.let { "♥ ${it.toInt()} bpm" } ?: "Health", fontSize = 13.sp, color = colors.onSurfaceVariant)
         }
     }

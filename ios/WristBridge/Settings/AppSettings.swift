@@ -49,8 +49,18 @@ final class WatchSettings {
     private(set) var current: WatchSettingsDTO?
     private(set) var error: String?
     @ObservationIgnored private let link: WatchLink
+    @ObservationIgnored private var tail: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
 
     init(link: WatchLink) { self.link = link }
+
+    nonisolated static func applyingMute(_ dto: WatchSettingsDTO, appId: String, muted: Bool) -> WatchSettingsDTO {
+        var copy = dto
+        var set = Set(dto.muted)
+        if muted { set.insert(appId) } else { set.remove(appId) }
+        copy.muted = set.sorted()
+        return copy
+    }
 
     func load() async {
         do {
@@ -61,22 +71,43 @@ final class WatchSettings {
         }
     }
 
-    func setVibrate(_ on: Bool) async { await set(["vibrate": .bool(on)]) }
-    func setMuted(_ appId: String, muted: Bool) async {
-        var list = Set(current?.muted ?? [])
-        if muted { list.insert(appId) } else { list.remove(appId) }
-        await set(["muted": .list(list.sorted())])
+    // Each change updates the screen at once, then requests go out one at a time so replies can't cross.
+    func setVibrate(_ on: Bool) async {
+        current?.vibrate = on
+        await set(["vibrate": .bool(on)])
     }
-    func setInterval(_ minutes: Int) async { await set(["healthIntervalMin": .int(minutes)]) }
-    func setAccent(_ accent: String) async { await set(["accent": .string(accent)]) }
+    func setMuted(_ appId: String, muted: Bool) async {
+        guard let dto = current else { return }
+        current = Self.applyingMute(dto, appId: appId, muted: muted)
+        await set(["muted": .list(current?.muted ?? [])])
+    }
+    func setInterval(_ minutes: Int) async {
+        current?.healthIntervalMin = minutes
+        await set(["healthIntervalMin": .int(minutes)])
+    }
+    func setAccent(_ accent: String) async {
+        current?.accent = accent
+        await set(["accent": .string(accent)])
+    }
 
     private func set(_ values: [String: SettingValue]) async {
-        do {
-            current = try await link.request(Frame.json(.settingsSet, values), expecting: .settings).decode(WatchSettingsDTO.self)
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
+        let previous = tail
+        generation += 1
+        let mine = generation
+        let task = Task { @MainActor in
+            await previous?.value
+            do {
+                let reply = try await link.request(Frame.json(.settingsSet, values), expecting: .settings).decode(WatchSettingsDTO.self)
+                // Only the newest change's reply describes the final state; older replies would flicker back.
+                if mine == generation { current = reply }
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+                await load()
+            }
         }
+        tail = task
+        await task.value
     }
 
     enum SettingValue: Encodable {

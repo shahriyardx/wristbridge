@@ -50,6 +50,12 @@ final class BulkChannel: NSObject {
         drainWaiters = []
     }
 
+    /// Closes and asks the link to reopen, as if the channel had dropped.
+    func closeAndReopen() {
+        close()
+        onClose?()
+    }
+
     /// Queues a frame and returns once it has been handed to the stream (back-pressure for big transfers).
     func send(_ frame: Frame) async throws {
         guard isOpen else { throw WatchLink.LinkError.notConnected }

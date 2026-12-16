@@ -56,6 +56,9 @@ struct SettingsTab: View {
                         Label(link.state == .ready ? "Loading…" : "Connect your watch to change these.", systemImage: "applewatch.side.right")
                             .foregroundStyle(.secondary)
                     }
+                    if let error = watch.error {
+                        Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    }
                 } header: {
                     Label("Notifications on the watch", systemImage: "bell.badge.fill")
                 }

@@ -48,6 +48,8 @@ class HidShutter(private val context: Context) {
     private var target: BluetoothDevice? = null
     @Volatile private var connected: BluetoothDevice? = null
     @Volatile private var closed = false
+    /** Bumped on every open(); a profile proxy from an older open is closed instead of used. */
+    @Volatile private var generation = 0
 
     private val callback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
@@ -71,12 +73,13 @@ class HidShutter(private val context: Context) {
             return
         }
         closed = false
+        val mine = ++generation
         target = adapter.getRemoteDevice(iphoneAddress)
         _state.value = ShutterState.Connecting
         val ok = adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                 val device = proxy as BluetoothHidDevice
-                if (closed) {
+                if (closed || mine != generation) {
                     // The screen was left before the proxy arrived: don't register a keyboard nobody will close.
                     adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, device)
                     return

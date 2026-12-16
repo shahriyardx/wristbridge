@@ -40,6 +40,7 @@ import dev.wristbridge.health.TodaySummary
 import dev.wristbridge.health.summarize
 import java.util.Calendar
 import java.util.Locale
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -55,14 +56,18 @@ fun startOfToday(): Long = Calendar.getInstance().apply {
 fun rememberTodaySummary(context: Context = LocalContext.current): Pair<TodaySummary?, Long?> {
     var summary by remember { mutableStateOf<TodaySummary?>(null) }
     var lastSync by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
         val store = HealthStore.get(context)
-        while (true) {
-            withContext(Dispatchers.IO) {
-                summary = summarize(store.since(startOfToday()), startOfToday())
-                lastSync = store.lastAckAt()
+        // Only while the screen is visible, so it doesn't keep reading the database in the background.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                withContext(Dispatchers.IO) {
+                    summary = summarize(store.since(startOfToday()), startOfToday())
+                    lastSync = store.lastAckOrNull()
+                }
+                delay(30_000)
             }
-            delay(30_000)
         }
     }
     return summary to lastSync
@@ -80,8 +85,13 @@ fun StepRing(steps: Long, size: Dp, stroke: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/** The UI locale, read so Compose recomposes if it changes. */
+@Composable
+fun currentLocale(): Locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+
 @Composable
 fun HealthScreen() {
+    val locale = currentLocale()
     val (summary, lastSync) = rememberTodaySummary()
     val colors = MaterialTheme.colorScheme
     val listState = rememberTransformingLazyColumnState()
@@ -91,8 +101,8 @@ fun HealthScreen() {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                     StepRing(summary?.steps ?: 0, 120.dp, 12.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("%,d".format(Locale.getDefault(), summary?.steps ?: 0), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("of %,d steps".format(Locale.getDefault(), STEP_GOAL), fontSize = 11.sp, color = colors.onSurfaceVariant)
+                        Text("%,d".format(locale, summary?.steps ?: 0), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("of %,d steps".format(locale, STEP_GOAL), fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -106,7 +116,7 @@ fun HealthScreen() {
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Tile("Distance", "%.2f km".format(Locale.getDefault(), (summary?.distanceM ?: 0.0) / 1000), null, colors.tertiary, Modifier.weight(1f))
+                    Tile("Distance", "%.2f km".format(locale, (summary?.distanceM ?: 0.0) / 1000), null, colors.tertiary, Modifier.weight(1f))
                     Tile("Floors", "${summary?.floors?.toInt() ?: 0}", null, colors.primary, Modifier.weight(1f))
                 }
             }

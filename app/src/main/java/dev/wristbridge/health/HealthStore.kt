@@ -61,12 +61,15 @@ class HealthStore private constructor(context: Context) :
 
     override fun ack(upTo: Long) {
         writableDatabase.execSQL("UPDATE samples SET acked = 1 WHERE id <= ?", arrayOf(upTo))
-        prefs.edit().putLong(KEY_LAST_ACK, System.currentTimeMillis()).apply()
+        prefs.edit().putLong(KEY_LAST_ACK, System.currentTimeMillis()).putBoolean(KEY_EVER_ACKED, true).apply()
     }
 
     override fun delete(ackedBefore: Long, unackedBefore: Long) {
         writableDatabase.execSQL("DELETE FROM samples WHERE (acked = 1 AND `end` < ?) OR (acked = 0 AND `end` < ?)", arrayOf(ackedBefore, unackedBefore))
     }
+
+    /** Last iPhone confirmation, for display; null before the first sync. */
+    fun lastAckOrNull(): Long? = prefs.getLong(KEY_LAST_ACK, 0L).takeIf { it > 0 && prefs.getBoolean(KEY_EVER_ACKED, false) }
 
     /** Last iPhone confirmation, or first use if there has been none. */
     fun lastAckAt(): Long = prefs.getLong(KEY_LAST_ACK, 0L).takeIf { it > 0 }
@@ -75,6 +78,7 @@ class HealthStore private constructor(context: Context) :
     companion object {
         private const val KEY_LAST_ACK = "last_ack_at"
         private const val KEY_STORE_ID = "store_id"
+        private const val KEY_EVER_ACKED = "ever_acked"
         @Volatile private var instance: HealthStore? = null
 
         fun get(context: Context): HealthStore =

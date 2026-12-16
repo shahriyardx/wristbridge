@@ -203,14 +203,12 @@ final class FileTransfers {
             let frames = link.bulk.frames()
             do {
                 try await link.send(Frame.json(.fileGet, FileGet(id: file.id, offset: incoming.received)))
-                let idle = Task { [weak link] in
-                    // No chunk for 15 s: treat the channel as dead so the retry path runs.
-                    try await Task.sleep(for: .seconds(15))
-                    link?.bulk.close()
-                }
+                // No chunk for 15 s: treat the channel as dead, so the retry path runs and the link reopens it.
+                let idle = IdleWatchdog(timeout: .seconds(15)) { [weak link] in link?.bulk.closeAndReopen() }
                 defer { idle.cancel() }
                 for await frame in frames {
                     try Task.checkCancellation()
+                    idle.touch()
                     if frame.type == .fileChunk {
                         let (offset, chunk) = Self.parseChunk(frame.payload)
                         _ = incoming.accept(offset: offset, chunk)

@@ -40,7 +40,8 @@ class SettingsSyncHandler(private val store: SettingsStore, private val gatt: Wa
                 when (frame.type) {
                     FrameType.SETTINGS_GET -> send()
                     FrameType.SETTINGS_SET -> {
-                        store.apply(parseSettingsSet(frame.json()))
+                        // A malformed payload is ignored rather than crashing the bridge.
+                        runCatching { frame.json() }.getOrNull()?.let { store.apply(parseSettingsSet(it)) }
                         send()
                     }
                 }

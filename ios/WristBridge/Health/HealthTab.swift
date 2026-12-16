@@ -5,6 +5,7 @@ struct HealthTab: View {
     @Environment(HealthSync.self) private var sync
     @Environment(WatchLink.self) private var link
     @State private var stats = HealthStats()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -23,6 +24,7 @@ struct HealthTab: View {
             .refreshable { await sync.syncNow(); await stats.refresh() }
             .task { await stats.refresh() }
             .onChange(of: sync.lastSync) { Task { await stats.refresh() } }
+            .onChange(of: scenePhase) { if scenePhase == .active { Task { await stats.refresh() } } }
         }
     }
 

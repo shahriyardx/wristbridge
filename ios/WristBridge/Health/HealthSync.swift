@@ -43,6 +43,15 @@ final class HealthSync {
         }
     }
 
+    /// A new watch store id means the watch app was reinstalled and its ids restarted, so start over.
+    /// The first id ever seen (an upgrade from builds without ids) is adopted without resetting,
+    /// because re-sending under a new sync identifier would duplicate data already in Apple Health.
+    nonisolated static func storeCheck(saved: String, incoming: String?, cursor: Int64) -> (store: String, cursor: Int64, reset: Bool) {
+        guard let incoming, incoming != saved else { return (saved, cursor, false) }
+        if saved.isEmpty { return (incoming, cursor, false) }
+        return (incoming, 0, true)
+    }
+
     /// Sends everything the watch still has again; sync identifiers keep Apple Health free of duplicates.
     func resync() async {
         cursor = 0
@@ -56,9 +65,9 @@ final class HealthSync {
         do {
             while true {
                 var batch = try await requestBatch(after: cursor)
-                if let id = batch.store, id != watchStore {
-                    // The watch app was reinstalled: its ids restarted, so start over under the new store id.
-                    watchStore = id
+                let check = Self.storeCheck(saved: watchStore, incoming: batch.store, cursor: cursor)
+                watchStore = check.store
+                if check.reset {
                     cursor = 0
                     batch = try await requestBatch(after: 0)
                 }

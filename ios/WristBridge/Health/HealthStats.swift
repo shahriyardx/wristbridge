@@ -33,40 +33,46 @@ final class HealthStats {
 
     @ObservationIgnored private let store = HKHealthStore()
 
+    /// Failed reads (e.g. Health data is locked while the iPhone is) keep the values already shown.
     func refresh() async {
         let start = Calendar.current.startOfDay(for: .now)
-        steps = await sum(.stepCount, unit: .count(), from: start)
-        distanceKm = await sum(.distanceWalkingRunning, unit: .meterUnit(with: .kilo), from: start)
-        floors = await sum(.flightsClimbed, unit: .count(), from: start)
-        heart = await heartPoints(from: start)
-        week = await weekSteps()
+        if let v = await sum(.stepCount, unit: .count(), from: start) { steps = v }
+        if let v = await sum(.distanceWalkingRunning, unit: .meterUnit(with: .kilo), from: start) { distanceKm = v }
+        if let v = await sum(.flightsClimbed, unit: .count(), from: start) { floors = v }
+        if let v = await heartPoints(from: start) { heart = v }
+        if let v = await weekSteps() { week = v }
     }
 
-    private func sum(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date) async -> Double {
+    private func sum(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date) async -> Double? {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: .now)
         let descriptor = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate), options: .cumulativeSum)
-        return (try? await descriptor.result(for: store))?.sumQuantity()?.doubleValue(for: unit) ?? 0
+        do {
+            return try await descriptor.result(for: store)?.sumQuantity()?.doubleValue(for: unit) ?? 0
+        } catch {
+            return nil
+        }
     }
 
-    private func heartPoints(from start: Date) async -> [HeartPoint] {
+    private func heartPoints(from start: Date) async -> [HeartPoint]? {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: .now)
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: predicate)],
             sortDescriptors: [SortDescriptor(\.startDate)]
         )
         let bpm = HKUnit.count().unitDivided(by: .minute())
-        return ((try? await descriptor.result(for: store)) ?? []).map { HeartPoint(date: $0.startDate, bpm: $0.quantity.doubleValue(for: bpm)) }
+        guard let samples = try? await descriptor.result(for: store) else { return nil }
+        return samples.map { HeartPoint(date: $0.startDate, bpm: $0.quantity.doubleValue(for: bpm)) }
     }
 
-    private func weekSteps() async -> [DaySteps] {
+    private func weekSteps() async -> [DaySteps]? {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        guard let start = calendar.date(byAdding: .day, value: -6, to: today) else { return [] }
+        guard let start = calendar.date(byAdding: .day, value: -6, to: today) else { return nil }
         let descriptor = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: HKQuery.predicateForSamples(withStart: start, end: .now)),
             options: .cumulativeSum, anchorDate: today, intervalComponents: DateComponents(day: 1)
         )
-        guard let collection = try? await descriptor.result(for: store) else { return [] }
+        guard let collection = try? await descriptor.result(for: store) else { return nil }
         var days: [DaySteps] = []
         collection.enumerateStatistics(from: start, to: .now) { stats, _ in
             days.append(DaySteps(day: stats.startDate, steps: stats.sumQuantity()?.doubleValue(for: .count()) ?? 0))
