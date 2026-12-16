@@ -1,6 +1,8 @@
 package dev.wristbridge.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
@@ -41,7 +43,16 @@ private val WristBridgeColors = ColorScheme(
     error = Missed,
 )
 
+/** The accent chosen in the iPhone app's Settings recolors the primary role (buttons, highlights). */
 @Composable
 fun WristBridgeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = WristBridgeColors, content = content)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val accent by androidx.compose.runtime.remember { dev.wristbridge.settings.SettingsStore(context).accent }
+        .collectAsState(initial = "lavender")
+    val colors = when (accent) {
+        "peach" -> WristBridgeColors.copy(primary = Peach, onPrimary = OnPeach)
+        "mint" -> WristBridgeColors.copy(primary = Mint, onPrimary = OnMint)
+        else -> WristBridgeColors
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }

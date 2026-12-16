@@ -25,6 +25,9 @@ object FrameType {
     const val FIND_PHONE = 0x30
     const val FIND_WATCH = 0x31
     const val PHONE_BATTERY = 0x32
+    const val SETTINGS_GET = 0x40
+    const val SETTINGS = 0x41
+    const val SETTINGS_SET = 0x42
 }
 
 /** type u8 | length u32 LE | payload. */

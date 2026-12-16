@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,7 +22,11 @@ fun batchJson(samples: List<HealthSample>, last: Long, store: String): JSONObjec
     )
 
 /** Serves health batches to the iPhone app and tells it when new data exists. */
-class HealthSyncHandler(private val store: HealthStore, private val server: WatchGattServer) {
+class HealthSyncHandler(
+    private val store: HealthStore,
+    private val server: WatchGattServer,
+    private val intervalMin: kotlinx.coroutines.flow.Flow<Int> = kotlinx.coroutines.flow.flowOf(15),
+) {
     private val batcher = HealthBatcher(store)
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused
@@ -48,7 +53,7 @@ class HealthSyncHandler(private val store: HealthStore, private val server: Watc
             server.phoneAppConnected.collectLatest { connected ->
                 while (connected) {
                     server.send(Frame.json(FrameType.HEALTH_AVAILABLE, JSONObject().put("upTo", store.latestId())))
-                    delay(ANNOUNCE_EVERY_MS)
+                    delay(intervalMin.first() * 60_000L)
                 }
             }
         }

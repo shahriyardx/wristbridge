@@ -38,6 +38,7 @@ import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
 import dev.wristbridge.settings.SettingsStore
+import dev.wristbridge.settings.SettingsSyncHandler
 import dev.wristbridge.tile.NowPlayingTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +129,8 @@ class BridgeService : Service() {
             }
         }
         scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
-        val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer).also { it.start(scope) }
+        val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer, settings.healthIntervalMin).also { it.start(scope) }
+        SettingsSyncHandler(settings, gattServer).start(scope)
         scope.launch { healthSync.paused.collect { BridgeState.mutableHealthPaused.value = it } }
         ContextCompat.registerReceiver(
             this, bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
