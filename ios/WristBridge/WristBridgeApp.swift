@@ -15,7 +15,7 @@ struct WristBridgeApp: App {
         let link = WatchLink()
         _settings = State(initialValue: settings)
         _link = State(initialValue: link)
-        _watchSettings = State(initialValue: WatchSettings(link: link))
+        _watchSettings = State(initialValue: WatchSettings(link: link, app: settings))
         _health = State(initialValue: HealthSync(link: link, settings: settings))
         _files = State(initialValue: FileTransfers(link: link, settings: settings))
         _extras = State(initialValue: Extras(link: link))

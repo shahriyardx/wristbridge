@@ -27,6 +27,9 @@ final class Extras {
                 switch frame.type {
                 case .hello: await sendBattery()
                 case .findPhone: await alertFindPhone()
+                case .findWatch:
+                    // The watch was dismissed with "Found it".
+                    if let state = try? frame.decode([String: Bool].self), state["on"] == false { watchRinging = false }
                 default: break
                 }
             }

@@ -16,6 +16,13 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dev.wristbridge.R
+import dev.wristbridge.link.Frame
+import dev.wristbridge.link.FrameType
+import dev.wristbridge.link.WatchGattServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /** Rings and vibrates until dismissed on the watch or stopped from the iPhone. */
 object FindWatch {
@@ -68,7 +75,18 @@ object FindWatch {
         context.getSystemService(VibratorManager::class.java).defaultVibrator.cancel()
     }
 
+    /** "Found it" on the watch: stop ringing and tell the iPhone, so its button resets. */
     class StopReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = stop(context)
+        override fun onReceive(context: Context, intent: Intent) {
+            stop(context)
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.Default).launch {
+                try {
+                    WatchGattServer.active?.send(Frame.json(FrameType.FIND_WATCH, JSONObject().put("on", false)))
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
     }
 }

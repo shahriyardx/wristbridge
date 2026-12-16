@@ -30,7 +30,7 @@ Frame            type u8 | length u32 LE | payload[length]
 | 0x26 | FILE_CHUNK | both (L2CAP) | raw: `offset u64 LE` + data (≤ 16 KiB) |
 | 0x27 | FILE_END | both (L2CAP) | `{"id":"ms:42","sha256":"<hex>"}` |
 | 0x30 | FIND_PHONE | W→P | `{}` |
-| 0x31 | FIND_WATCH | P→W | `{"on":true}` |
+| 0x31 | FIND_WATCH | both | `{"on":true}`; the watch sends `{"on":false}` when dismissed |
 | 0x32 | PHONE_BATTERY | P→W | `{"level":57,"charging":false}` |
 
 Shared fixtures live in `protocol/fixtures/` as hex text files; both test suites load them.

@@ -56,7 +56,17 @@ final class WatchSettings {
     @ObservationIgnored private var tail: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
-    init(link: WatchLink) { self.link = link }
+    init(link: WatchLink, app: AppSettings) {
+        self.link = link
+        // The iPhone's accent wins: after each (re)connect, push it if the watch shows something else.
+        Task { [weak self] in
+            for await frame in link.frames() where frame.type == .hello {
+                guard let self else { return }
+                await self.load()
+                if let current = self.current, current.accent != app.accent { await self.setAccent(app.accent) }
+            }
+        }
+    }
 
     nonisolated static func applyingMute(_ dto: WatchSettingsDTO, appId: String, muted: Bool) -> WatchSettingsDTO {
         var copy = dto
