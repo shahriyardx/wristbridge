@@ -22,7 +22,7 @@ import dev.wristbridge.MainActivity
 import dev.wristbridge.R
 import kotlinx.coroutines.Dispatchers
 
-/** One big lavender cookie that opens the camera remote. */
+/** One big lavender cookie that opens the camera shutter remote. */
 class CameraTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         SuspendToFutureAdapter.launchFuture(Dispatchers.Main) {
@@ -53,8 +53,8 @@ class CameraTileService : TileService() {
                             .build(),
                     )
                     .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(12f)).build())
-                    .addContent(text("iPhone camera".layoutString, typography = Typography.TITLE_MEDIUM, color = TEXT.layoutArgb))
-                    .addContent(text("Open WristBridge on iPhone first".layoutString, typography = Typography.BODY_SMALL, color = SUBTLE.layoutArgb))
+                    .addContent(text("Camera shutter".layoutString, typography = Typography.TITLE_MEDIUM, color = TEXT.layoutArgb))
+                    .addContent(text("Open Camera on iPhone".layoutString, typography = Typography.BODY_SMALL, color = SUBTLE.layoutArgb))
                     .build()
             }
             TileBuilders.Tile.Builder()
