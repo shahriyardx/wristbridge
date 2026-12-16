@@ -4,7 +4,12 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import dev.wristbridge.pairing.BondedDeviceInfo
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -36,7 +41,8 @@ import kotlinx.coroutines.launch
 
 /** Keeps the LE link to the iPhone alive and runs the bridges over it. */
 class BridgeService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // One thread for all bridge state: the mirror, assembler and caches are not thread-safe.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private var link: PhoneLink? = null
     private var ancs: AncsClient? = null
     private var ams: AmsClient? = null
@@ -62,8 +68,6 @@ class BridgeService : Service() {
             stopSelf()
             return
         }
-        BridgeState.mutablePhoneName.value = iphone.name
-        BridgeState.mutablePhoneAddress.value = iphone.address
 
         val link = PhoneLink(this).also { link = it }
         val settings = SettingsStore(this)
@@ -88,21 +92,50 @@ class BridgeService : Service() {
         scope.launch {
             link.state.collect { state ->
                 BridgeState.mutableLink.value = state
-                val text = if (state is LinkState.Connected) "Connected to ${iphone.name ?: "iPhone"}" else "Reconnecting to iPhone"
+                val text = if (state is LinkState.Connected) "Connected to ${BridgeState.phoneName.value ?: "iPhone"}" else "Reconnecting to iPhone"
                 getSystemService(NotificationManager::class.java).notify(ONGOING_ID, ongoing(text))
             }
         }
         scope.launch {
             // Contacts change rarely: refresh once per service start, after the iPhone is reachable.
             link.state.first { it is LinkState.Connected }
-            ContactsRepository.get(this@BridgeService).refresh(iphone.address)
+            BridgeState.phoneAddress.value?.let { ContactsRepository.get(this@BridgeService).refresh(it) }
         }
-        link.connect(iphone.address)
+        ContextCompat.registerReceiver(
+            this, bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        connectToIphone(iphone)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    /** Bluetooth off kills every GATT client; reconnect once the adapter is back on. */
+    private val bluetoothOn = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) reconnect()
+        }
+    }
+
+    /** Re-run by every start request (app launch, boot, ACL connect): recovers a dead link or a newly paired iPhone. */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        reconnect()
+        return START_STICKY
+    }
+
+    private fun reconnect() {
+        val link = link ?: return
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+        val iphone = getSystemService(BluetoothManager::class.java).adapter?.bondedIphone() ?: return
+        if (link.state.value is LinkState.Connected && iphone.address == BridgeState.phoneAddress.value) return
+        connectToIphone(iphone)
+    }
+
+    private fun connectToIphone(iphone: BondedDeviceInfo) {
+        BridgeState.mutablePhoneName.value = iphone.name
+        BridgeState.mutablePhoneAddress.value = iphone.address
+        link?.connect(iphone.address)
+    }
 
     override fun onDestroy() {
+        if (link != null) unregisterReceiver(bluetoothOn)
         ancs?.stop()
         ams?.stop()
         media?.release()
@@ -125,6 +158,8 @@ class BridgeService : Service() {
         private const val ONGOING_ID = 1000
 
         fun start(context: Context) {
+            // A connectedDevice foreground service without BLUETOOTH_CONNECT throws on API 34+ (e.g. boot before onboarding).
+            if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
             try {
                 context.startForegroundService(Intent(context, BridgeService::class.java))
             } catch (e: IllegalStateException) {

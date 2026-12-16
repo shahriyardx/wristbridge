@@ -9,7 +9,7 @@ data class NowPlaying(
     val state: Int,
     val rate: Float,
     val elapsedSec: Double?,
-    /** Wall-clock millis when [elapsedSec] was reported; set by the client, not the codec. */
+    /** Wall-clock millis when [elapsedSec] was reported (only PlaybackInfo updates move it). */
     val elapsedAtMs: Long,
     val volume: Float?,
 ) {
@@ -55,7 +55,7 @@ fun subscribePlayer(): ByteArray = byteArrayOf(ENTITY_PLAYER.toByte(), PLAYER_NA
 fun command(id: Int): ByteArray = byteArrayOf(id.toByte())
 
 /** Applies one Entity Update notification. Truncated values (flag bit 0) are kept as sent. */
-fun applyUpdate(current: NowPlaying, b: ByteArray): NowPlaying {
+fun applyUpdate(current: NowPlaying, b: ByteArray, nowMs: Long = 0L): NowPlaying {
     if (b.size < 3) return current
     val value = String(b, 3, b.size - 3)
     return when (b[0].toInt() to b[1].toInt()) {
@@ -67,6 +67,7 @@ fun applyUpdate(current: NowPlaying, b: ByteArray): NowPlaying {
                 state = parts.getOrNull(0)?.toIntOrNull() ?: current.state,
                 rate = parts.getOrNull(1)?.toFloatOrNull() ?: current.rate,
                 elapsedSec = parts.getOrNull(2)?.toDoubleOrNull(),
+                elapsedAtMs = nowMs,
             )
         }
         ENTITY_TRACK to TRACK_ARTIST -> current.copy(artist = value)

@@ -35,6 +35,8 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
     private val pending = mutableMapOf<Long, Pending>()
     private val uidToKey = mutableMapOf<Long, String>()
     private val postedKeys = mutableSetOf<String>()
+    /** Keys iOS re-announced since the last disconnect; null when not reconciling. */
+    private var seenSinceReconnect: MutableSet<String>? = null
 
     fun onEvent(e: NotificationEvent): Request? {
         if (e.category == AncsCategory.INCOMING_CALL) return null // the system HFP call screen handles calls
@@ -62,8 +64,14 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
         val date = a.attrs[AncsAttr.DATE].orEmpty()
         val key = "$appId|$title|$date"
 
+        seenSinceReconnect?.add(key)
+        val previousKey = uidToKey.put(a.uid, key)
+        if (previousKey != null && previousKey != key) {
+            // An edit changed the title, so the content key changed: replace, don't leave a ghost.
+            postedKeys.remove(previousKey)
+            poster.cancel(previousKey)
+        }
         val alreadyShown = key in postedKeys
-        uidToKey[a.uid] = key
         if (alreadyShown && !p.modified) return
 
         val flags = p.event.flags
@@ -90,6 +98,17 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
     fun onDisconnect() {
         pending.clear()
         uidToKey.clear()
+        seenSinceReconnect = mutableSetOf()
+    }
+
+    fun hasPending(): Boolean = pending.isNotEmpty()
+
+    /** After the PreExisting burst: drop what was cleared on the iPhone while disconnected. */
+    fun onReconnectSettled() {
+        val seen = seenSinceReconnect ?: return
+        (postedKeys - seen).forEach { poster.cancel(it) }
+        postedKeys.retainAll(seen)
+        seenSinceReconnect = null
     }
 
     fun uidFor(key: String): Long? = uidToKey.entries.firstOrNull { it.value == key }?.key

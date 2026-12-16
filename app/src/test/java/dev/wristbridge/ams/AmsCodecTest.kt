@@ -77,4 +77,11 @@ class AmsCodecTest {
         val np = applyUpdate(NowPlaying.EMPTY, update(0, 0, 0, "Music"))
         assertEquals(true, np.isEmpty)
     }
+
+    @Test
+    fun `only PlaybackInfo moves the elapsed timestamp`() {
+        var np = applyUpdate(NowPlaying.EMPTY, update(0, 1, 0, "1,1.0,30.0"), nowMs = 1_000)
+        np = applyUpdate(np, update(0, 2, 0, "0.5"), nowMs = 9_000)
+        assertEquals(1_000L, np.elapsedAtMs)
+    }
 }

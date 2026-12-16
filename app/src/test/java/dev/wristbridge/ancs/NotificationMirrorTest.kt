@@ -112,4 +112,42 @@ class NotificationMirrorTest {
         mirror.onAttrs(attrs(5, appId = ""), null)
         assertEquals("Missed call", poster.posted.single().appName)
     }
+
+    @Test
+    fun `Modified with changed title replaces the old notification`() {
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 5))
+        mirror.onAttrs(attrs(5, title = "Alice"), "Messages")
+        val oldKey = poster.posted.single().key
+        mirror.onEvent(NotificationEvent(MODIFIED, 0, AncsCategory.SOCIAL, 5))
+        mirror.onAttrs(attrs(5, title = "Alice (2 messages)"), "Messages")
+        assertEquals(listOf(oldKey), poster.cancelled)
+
+        mirror.onEvent(NotificationEvent(REMOVED, 0, AncsCategory.SOCIAL, 5))
+        assertEquals(listOf(oldKey, poster.posted.last().key), poster.cancelled)
+    }
+
+    @Test
+    fun `notifications cleared on iPhone while disconnected are removed after reconnect settles`() {
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 1))
+        mirror.onAttrs(attrs(1, title = "Kept"), "Messages")
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 2))
+        mirror.onAttrs(attrs(2, title = "Gone"), "Messages")
+        val goneKey = poster.posted.last().key
+        mirror.onDisconnect()
+
+        mirror.onEvent(NotificationEvent(ADDED, FLAG_PRE_EXISTING, AncsCategory.SOCIAL, 77))
+        mirror.onAttrs(attrs(77, title = "Kept"), "Messages")
+        mirror.onReconnectSettled()
+
+        assertEquals(listOf(goneKey), poster.cancelled)
+    }
+
+    @Test
+    fun `settle waits while attributes are still pending`() {
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.SOCIAL, 1))
+        mirror.onAttrs(attrs(1), "Messages")
+        mirror.onDisconnect()
+        mirror.onEvent(NotificationEvent(ADDED, FLAG_PRE_EXISTING, AncsCategory.SOCIAL, 9))
+        assertEquals(true, mirror.hasPending())
+    }
 }

@@ -35,7 +35,7 @@ class AmsClient(private val link: PhoneLink) {
             scope.launch {
                 link.notifications.collect { (uuid, bytes) ->
                     if (uuid == Uuids.AMS_ENTITY_UPDATE) {
-                        _nowPlaying.value = applyUpdate(_nowPlaying.value, bytes).copy(elapsedAtMs = System.currentTimeMillis())
+                        _nowPlaying.value = applyUpdate(_nowPlaying.value, bytes, System.currentTimeMillis())
                     }
                 }
             },

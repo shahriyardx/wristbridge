@@ -28,7 +28,8 @@ class PhoneLink(private val context: Context) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Disconnected)
     val state: StateFlow<LinkState> = _state
 
-    private val _notifications = MutableSharedFlow<Pair<UUID, ByteArray>>(extraBufferCapacity = 256)
+    // Unbounded: a dropped ANCS Data Source chunk would desync the assembler.
+    private val _notifications = MutableSharedFlow<Pair<UUID, ByteArray>>(extraBufferCapacity = Int.MAX_VALUE)
     val notifications: SharedFlow<Pair<UUID, ByteArray>> = _notifications
 
     @Volatile private var gatt: BluetoothGatt? = null
@@ -95,7 +96,12 @@ class PhoneLink(private val context: Context) {
     }
 
     private fun open(address: String, autoConnect: Boolean) {
-        val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(address)
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        if (adapter?.isEnabled != true) {
+            _state.value = LinkState.Disconnected // the service reconnects when Bluetooth comes back on
+            return
+        }
+        val device = adapter.getRemoteDevice(address)
         _state.value = LinkState.Connecting
         @Suppress("DEPRECATION") // the non-deprecated overload needs API 37; minSdk is 33
         gatt = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
