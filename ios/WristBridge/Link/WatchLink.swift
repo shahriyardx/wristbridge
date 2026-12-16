@@ -65,17 +65,27 @@ final class WatchLink: NSObject {
                         peripheral.writeValue(chunk, for: controlChar, type: .withResponse)
                     }
                 } catch {
-                    // A half-sent frame would desync the watch's assembler; resubscribing makes it reset.
-                    if let events = controlChar.service?.characteristics?.first(where: { $0.uuid == Self.events }) {
-                        peripheral.setNotifyValue(false, for: events)
-                        peripheral.setNotifyValue(true, for: events)
-                    }
+                    let ns = error as NSError
+                    LinkLog.shared.append("write failed: \(ns.domain) \(ns.code)")
+                    recoverAfterWriteFailure()
                     throw error
                 }
             }
         }
         sendTail = task
         try await task.value
+    }
+
+    @ObservationIgnored private var lastRecovery = Date.distantPast
+
+    /// A rejected write usually means our cached handles are stale (the watch app restarted). Rediscover them,
+    /// at most every 10 s, without re-subscribing, so a failure can't set off a resubscribe/sync loop.
+    private func recoverAfterWriteFailure() {
+        guard Date.now.timeIntervalSince(lastRecovery) > 10, let peripheral else { return }
+        lastRecovery = .now
+        controlChar = nil
+        assembler.reset()
+        peripheral.discoverServices([Self.service])
     }
 
     /// Re-discovers and re-subscribes. If the watch app restarted (e.g. was updated) while the Bluetooth link
@@ -232,6 +242,7 @@ extension WatchLink: @MainActor CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         if characteristic.uuid == Self.events, characteristic.isNotifying {
+            assembler.reset() // the watch resets its side on every subscribe, so start clean too
             state = .ready
             LinkLog.shared.append("ready")
         }

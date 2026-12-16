@@ -17,6 +17,7 @@ import android.bluetooth.le.AdvertiseSettings
 import android.os.ParcelUuid
 import android.content.Context
 import android.os.BatteryManager
+import android.util.Log
 import dev.wristbridge.ble.Uuids
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -140,8 +141,9 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
                 }
             }
             if (!sent) {
-                // Later chunks would be misread as a new frame; drop the connection so both assemblers reset.
-                server?.cancelConnection(device)
+                // Stop here rather than send the rest of a broken frame. Sending stays off until the iPhone
+                // re-subscribes (it does when opened), which resets both sides. Never drop the link: ANCS and calls share it.
+                Log.w(TAG, "notification failed mid-frame; waiting for the iPhone to re-subscribe")
                 unsubscribe()
                 ok = false
                 break
@@ -188,6 +190,8 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     }
 
     companion object {
+        private const val TAG = "WatchGattServer"
+
         /** The running server, for diagnostics. */
         @Volatile var active: WatchGattServer? = null
     }
