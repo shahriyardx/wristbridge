@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// The app's home: watch status, quick actions, today's health and what's on the watch.
+/// The app's home: watch status, quick actions and today's health.
 struct WatchTab: View {
     @Environment(WatchLink.self) private var link
     @Environment(Extras.self) private var extras
@@ -26,7 +26,6 @@ struct WatchTab: View {
                     StatusCard(link: link)
                     quickActions
                     todayCard
-                    onWatchCard
             }
             .refreshable { await health.syncNow(); await stats.refresh(); await files.refresh() }
             .task { await ProvisioningExpiry.scheduleReminder() }
@@ -98,38 +97,6 @@ struct WatchTab: View {
 
     private func miniStat(symbol: String, color: Color, value: String) -> some View {
         Label { Text(value).font(.subheadline.weight(.medium)) } icon: { Image(systemName: symbol).foregroundStyle(color) }
-    }
-
-    // MARK: On the watch
-
-    private var onWatchCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("On your watch", systemImage: "folder.fill").font(.subheadline.weight(.semibold)).foregroundStyle(settings.accentColor)
-                Spacer()
-                Text(files.items.isEmpty ? "" : "\(files.items.count) files").font(.subheadline).foregroundStyle(.secondary)
-            }
-            if files.items.isEmpty {
-                Text(link.state == .ready ? "Nothing sent yet. Tap Send to add a photo." : "Connect your watch to see its files.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                ForEach(files.items.prefix(3)) { file in
-                    HStack(spacing: 12) {
-                        Image(systemName: file.symbol)
-                            .frame(width: 34, height: 34)
-                            .foregroundStyle(settings.accentColor)
-                            .background(settings.accentColor.opacity(0.12), in: .rect(cornerRadius: 10, style: .continuous))
-                        Text(file.name).font(.subheadline).lineLimit(1)
-                        Spacer()
-                        Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 }
 

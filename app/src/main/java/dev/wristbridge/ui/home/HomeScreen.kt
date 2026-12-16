@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,40 +60,79 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onCamera: () -> Unit
         TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Logo() }
             item { StatusCard() }
+            item { NowPlayingCard(onMusic) }
             item { HealthPausedCard() }
             item { HealthCard(onHealth) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
-                        onClick = onMusic,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        shape = PairStart,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
-                    ) { PairLabel(R.drawable.ic_play, "Music") }
-                    Button(
-                        onClick = onContacts,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        shape = PairEnd,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                    ) { PairLabel(R.drawable.ic_person, "People") }
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
                         onClick = onCamera,
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(52.dp),
                         shape = PairStart,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     ) { PairLabel(R.drawable.ic_camera, "Camera") }
                     Button(
                         onClick = onFindPhone,
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(52.dp),
                         shape = PairEnd,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
                     ) { PairLabel(R.drawable.ic_find, "Find") }
                 }
             }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = onContacts,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = PairStart,
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                    ) { PairLabel(R.drawable.ic_person, "People") }
+                    Button(
+                        onClick = onMusic,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = PairEnd,
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                    ) { PairLabel(R.drawable.ic_play, "Music") }
+                }
+            }
+        }
+    }
+}
+
+/** Only while the iPhone is playing something: play/pause right here, tap anywhere else for Now Playing. */
+@Composable
+private fun NowPlayingCard(onOpen: () -> Unit) {
+    val np by BridgeState.nowPlaying.collectAsStateWithLifecycle()
+    if (np.isEmpty) return
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF3D2A22))
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(cookieShape())
+                .background(colors.secondary)
+                .clickable { dev.wristbridge.ams.AmsClient.active?.send(dev.wristbridge.ams.AmsCommand.TOGGLE_PLAY_PAUSE) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (np.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = if (np.isPlaying) "Pause" else "Play",
+                modifier = Modifier.size(18.dp),
+                tint = colors.onSecondary,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(np.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(np.artist.ifBlank { np.player }, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
