@@ -18,7 +18,7 @@ struct AppHeader<Accessory: View>: View {
                 ZStack {
                     Circle()
                         .trim(from: 0, to: Double(link.watchBattery ?? 0) / 100)
-                        .stroke(link.state == .ready ? Color.mint : .secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .stroke(link.state == .ready ? Color.green : .secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: "applewatch.side.right")
                         .font(.system(size: 17, weight: .semibold))
@@ -98,6 +98,7 @@ struct TabPage<Accessory: View, Content: View>: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
+        .background(Color.pageBackground.ignoresSafeArea())
         .appHeaderNavigation(title: title)
     }
 }
@@ -119,12 +120,12 @@ struct GlassSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 12) {
-                Label(title, systemImage: symbol).font(.headline).foregroundStyle(settings.accentColor)
+                Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(settings.accentColor)
                 content()
             }
-            .padding(20)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            .card()
             if let footer {
                 Text(footer).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 20)
             }

@@ -25,11 +25,11 @@ struct HealthTab: View {
 
     private var permissionCard: some View {
         card {
-            Label("Allow Apple Health", systemImage: "heart.text.square.fill").font(.headline)
+            Label("Allow Apple Health", systemImage: "heart.text.square.fill").font(.headline).foregroundStyle(Color.heart)
             Text("WristBridge saves steps, heart rate, distance and floors from your watch.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Button("Allow") { Task { await sync.requestAccess(); await stats.refresh() } }
-                .buttonStyle(.glassProminent).tint(.peach)
+                .buttonStyle(.borderedProminent)
         }
     }
 
@@ -37,22 +37,22 @@ struct HealthTab: View {
         card {
             HStack(spacing: 20) {
                 ZStack {
-                    Circle().stroke(Color.peach.opacity(0.2), lineWidth: 14)
+                    Circle().stroke(Color.steps.opacity(0.18), lineWidth: 14)
                     Circle()
                         .trim(from: 0, to: StepGoal.progress(steps: stats.steps))
-                        .stroke(Color.peach, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                        .stroke(Color.steps, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.spring, value: stats.steps)
                     VStack(spacing: 0) {
-                        Text(Int(stats.steps).formatted()).font(.title2.bold()).contentTransition(.numericText())
+                        Text(Int(stats.steps).formatted()).font(.system(.title, design: .rounded).weight(.bold)).contentTransition(.numericText())
                         Text("steps").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .frame(width: 120, height: 120)
                 VStack(alignment: .leading, spacing: 14) {
-                    metric("Distance", stats.distanceKm.formatted(.number.precision(.fractionLength(2))) + " km", "figure.walk", .mint)
-                    metric("Floors", Int(stats.floors).formatted(), "stairs", .lavender)
-                    metric("Goal", "\(Int(StepGoal.daily).formatted())", "flag.checkered", .peach)
+                    metric("Distance", stats.distanceKm.formatted(.number.precision(.fractionLength(2))) + " km", "figure.walk", .distance)
+                    metric("Floors", Int(stats.floors).formatted(), "stairs", .floors)
+                    metric("Goal", "\(Int(StepGoal.daily).formatted())", "flag.checkered", .steps)
                 }
             }
         }
@@ -61,7 +61,7 @@ struct HealthTab: View {
     private var heartCard: some View {
         card {
             HStack {
-                Label("Heart rate today", systemImage: "heart.fill").font(.headline).foregroundStyle(.pink)
+                Label("Heart rate today", systemImage: "heart.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.heart)
                 Spacer()
                 if let s = stats.heartSummary {
                     Text("\(Int(s.min))–\(Int(s.max)) bpm").font(.subheadline).foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct HealthTab: View {
                 Chart(stats.heart) {
                     LineMark(x: .value("Time", $0.date), y: .value("BPM", $0.bpm))
                         .interpolationMethod(.catmullRom)
-                        .foregroundStyle(.pink)
+                        .foregroundStyle(Color.heart)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 140)
@@ -88,10 +88,10 @@ struct HealthTab: View {
 
     private var weekCard: some View {
         card {
-            Label("Last 7 days", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(Color.lavender)
+            Label("Last 7 days", systemImage: "chart.bar.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.steps)
             Chart(stats.week) {
                 BarMark(x: .value("Day", $0.day, unit: .day), y: .value("Steps", $0.steps))
-                    .foregroundStyle(Calendar.current.isDateInToday($0.day) ? Color.peach : Color.lavender)
+                    .foregroundStyle(Calendar.current.isDateInToday($0.day) ? Color.steps : Color.steps.opacity(0.35))
                     .cornerRadius(6)
             }
             .chartXAxis { AxisMarks(values: .stride(by: .day)) { AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
@@ -109,7 +109,7 @@ struct HealthTab: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("Readings saved").font(.subheadline).foregroundStyle(.secondary)
-                    Text(sync.syncedCount.formatted()).font(.headline).foregroundStyle(Color.mint)
+                    Text(sync.syncedCount.formatted()).font(.system(.headline, design: .rounded))
                 }
             }
             if let error = sync.lastError {
@@ -131,7 +131,7 @@ struct HealthTab: View {
         HStack(spacing: 10) {
             Image(systemName: icon).foregroundStyle(color).frame(width: 22)
             VStack(alignment: .leading, spacing: 0) {
-                Text(value).font(.headline)
+                Text(value).font(.system(.headline, design: .rounded))
                 Text(title).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -139,15 +139,15 @@ struct HealthTab: View {
 
     private func stat(_ title: String, _ value: Double) -> some View {
         VStack {
-            Text("\(Int(value))").font(.title3.bold())
+            Text("\(Int(value))").font(.system(.title3, design: .rounded).weight(.bold))
             Text(title).font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func card(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12, content: content)
-            .padding(20)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            .card()
     }
 }

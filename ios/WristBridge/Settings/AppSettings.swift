@@ -24,9 +24,10 @@ final class AppSettings {
 
     var accentColor: Color {
         switch accent {
-        case "peach": .peach
-        case "mint": .mint
-        case "lavender": .lavender
+        // Deeper than the watch's pastels so text and controls stay legible on white.
+        case "peach": Color(red: 0.95, green: 0.47, blue: 0.29)
+        case "mint": Color(red: 0.12, green: 0.66, blue: 0.44)
+        case "lavender": Color(red: 0.49, green: 0.36, blue: 0.99)
         default: .blurple
         }
     }

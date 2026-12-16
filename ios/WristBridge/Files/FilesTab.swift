@@ -30,7 +30,7 @@ struct FilesTab: View {
             .safeAreaInset(edge: .bottom) {
                 if let activity = files.activity {
                     HStack(spacing: 12) {
-                        ProgressView(value: files.progress ?? 0).tint(.peach)
+                        ProgressView(value: files.progress ?? 0).tint(settings.accentColor)
                         Text(activity).font(.footnote).lineLimit(1)
                         Button("Cancel", systemImage: "xmark") { files.cancel() }.labelStyle(.iconOnly)
                     }
@@ -65,7 +65,7 @@ struct FilesTab: View {
         VStack(spacing: 12) {
             Image(systemName: files.loading ? "arrow.triangle.2.circlepath" : "folder")
                 .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(Color.lavender)
+                .foregroundStyle(settings.accentColor)
                 .symbolEffect(.rotate, isActive: files.loading)
             Text(files.loading ? "Loading watch files…" : "No files yet").font(.title3.bold())
             Text(link.state == .ready ? "Tap + to send photos or videos to your watch." : "Connect your watch to see its files.")
@@ -76,7 +76,7 @@ struct FilesTab: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 36)
         .padding(.horizontal, 20)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .card()
     }
 }
 
@@ -90,7 +90,8 @@ private struct FileRow: View {
             Image(systemName: file.symbol)
                 .font(.title3)
                 .frame(width: 46, height: 46)
-                .background((file.isMedia ? Color.lavender : Color.mint).opacity(0.25), in: .rect(cornerRadius: 14))
+                .foregroundStyle(file.isMedia ? Color.blurple : Color.distance)
+                .background((file.isMedia ? Color.blurple : Color.distance).opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.name).font(.body.weight(.medium)).lineLimit(1)
                 Text("\(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) · \(Date(timeIntervalSince1970: Double(file.date) / 1000).formatted(date: .abbreviated, time: .omitted))")
@@ -108,8 +109,8 @@ private struct FileRow: View {
             }
             .accessibilityLabel("Actions for \(file.name)")
         }
-        .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .padding(12)
+        .card(radius: 18)
         .contextMenu {
             Button("Save to iPhone", systemImage: "square.and.arrow.down", action: onSave)
             Button("Delete from watch", systemImage: "trash", role: .destructive, action: onDelete)
