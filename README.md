@@ -57,9 +57,9 @@ Samsung Galaxy Watches only officially work with Android phones. **WristBridge**
 
 **Install WristBridge:**
 
-5. Download `WristBridge-1.0.0.apk` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest) and run:
+5. Download the `.apk` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest) and run (use the file name you downloaded):
    ```sh
-   adb install WristBridge-1.0.0.apk
+   adb install WristBridge-1.0.1.apk
    ```
 
 <details>
@@ -86,7 +86,7 @@ That's it: notifications, calls, music, contacts and the camera shutter work now
 
 Adds Apple Health sync, file transfer, find‑my‑watch and settings.
 
-**With SideStore or AltStore:** install `WristBridge-1.0.0.ipa` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest); they sign it with your own Apple ID.
+**With SideStore or AltStore:** install the `.ipa` from the [latest release](https://github.com/shahriyardx/wristbridge/releases/latest); they sign it with your own Apple ID.
 
 **From source** (needs Xcode and a free Apple ID):
 

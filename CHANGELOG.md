@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1 — 2026-12-17
+
+### Install scripts
+- `scripts/install.sh` (watch) no longer needs any settings: it installs missing tools with Homebrew (after asking), finds the watch on your Wi‑Fi or among connected devices, lists choices when there are several, and walks you through pairing a new watch.
+- `ios/install.sh` (iPhone) finds your Apple team from your Xcode signing certificate and remembers it, finds the connected iPhone, and only prints real build errors.
+- Both scripts stop instead of waiting forever when there's no one to answer.
+
+### Other
+- The iPhone app builds without warnings.
+- Cleaner README: round watch screenshots and an updated banner.
+
 ## 1.0.0 — 2026-12-17
 
 First release.
