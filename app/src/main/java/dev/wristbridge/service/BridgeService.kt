@@ -1,0 +1,99 @@
+package dev.wristbridge.service
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import dev.wristbridge.R
+import dev.wristbridge.ancs.AncsClient
+import dev.wristbridge.ancs.AndroidPoster
+import dev.wristbridge.ancs.NotificationMirror
+import dev.wristbridge.ble.LinkState
+import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.pairing.bondedIphone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/** Keeps the LE link to the iPhone alive and runs the bridges over it. */
+class BridgeService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var link: PhoneLink? = null
+    private var ancs: AncsClient? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Connection", NotificationManager.IMPORTANCE_MIN),
+        )
+        ServiceCompat.startForeground(this, ONGOING_ID, ongoing("Connecting to iPhone"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            stopSelf()
+            return
+        }
+        val iphone = getSystemService(BluetoothManager::class.java).adapter?.bondedIphone()
+        if (iphone == null) {
+            stopSelf()
+            return
+        }
+        BridgeState.mutablePhoneName.value = iphone.name
+
+        val link = PhoneLink(this).also { link = it }
+        val mirror = NotificationMirror(AndroidPoster(this) { true }) { emptySet() }
+        ancs = AncsClient(link, mirror).also { it.start(scope) }
+        scope.launch {
+            link.state.collect { state ->
+                BridgeState.mutableLink.value = state
+                val text = if (state is LinkState.Connected) "Connected to ${iphone.name ?: "iPhone"}" else "Reconnecting to iPhone"
+                getSystemService(NotificationManager::class.java).notify(ONGOING_ID, ongoing(text))
+            }
+        }
+        link.connect(iphone.address)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    override fun onDestroy() {
+        ancs?.stop()
+        link?.close()
+        scope.cancel()
+        BridgeState.mutableLink.value = LinkState.Disconnected
+        super.onDestroy()
+    }
+
+    private fun ongoing(text: String) = NotificationCompat.Builder(this, CHANNEL)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle("WristBridge")
+        .setContentText(text)
+        .setOngoing(true)
+        .setPriority(NotificationCompat.PRIORITY_MIN)
+        .build()
+
+    companion object {
+        private const val CHANNEL = "bridge_status"
+        private const val ONGOING_ID = 1000
+
+        fun start(context: Context) {
+            try {
+                context.startForegroundService(Intent(context, BridgeService::class.java))
+            } catch (e: IllegalStateException) {
+                // Background start not allowed right now; the next app launch or boot retries.
+                Log.w("BridgeService", "start refused", e)
+            }
+        }
+    }
+}

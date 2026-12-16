@@ -72,7 +72,7 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
                 key = key,
                 uid = a.uid,
                 appId = appId,
-                appName = appName ?: appId,
+                appName = appName?.takeIf { it.isNotEmpty() } ?: appId.ifEmpty { categoryLabel(p.event.category) },
                 title = title,
                 body = listOf(a.attrs[AncsAttr.SUBTITLE], a.attrs[AncsAttr.MESSAGE])
                     .filterNot { it.isNullOrEmpty() }.joinToString("\n"),
@@ -93,4 +93,10 @@ class NotificationMirror(private val poster: Poster, private val muted: () -> Se
     }
 
     fun uidFor(key: String): Long? = uidToKey.entries.firstOrNull { it.value == key }?.key
+
+    private fun categoryLabel(category: Int) = when (category) {
+        AncsCategory.MISSED_CALL -> "Missed call"
+        AncsCategory.VOICEMAIL -> "Voicemail"
+        else -> "iPhone"
+    }
 }

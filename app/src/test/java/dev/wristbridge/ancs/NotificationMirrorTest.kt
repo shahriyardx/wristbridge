@@ -105,4 +105,11 @@ class NotificationMirrorTest {
         mirror.onAttrs(attrs(5), "Messages")
         assertTrue(poster.posted.isEmpty())
     }
+
+    @Test
+    fun `empty app id falls back to category label`() {
+        mirror.onEvent(NotificationEvent(ADDED, 0, AncsCategory.MISSED_CALL, 5))
+        mirror.onAttrs(attrs(5, appId = ""), null)
+        assertEquals("Missed call", poster.posted.single().appName)
+    }
 }
