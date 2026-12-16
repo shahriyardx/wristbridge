@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -142,8 +143,10 @@ private fun HealthPausedCard() {
 @Composable
 private fun Logo() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(26.dp).clip(cookieShape(bumps = 8, depth = 0.07f)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        // The app icon: gradient background with the white bridge wave, cropped round like the launcher.
+        Box(Modifier.size(28.dp).clip(CircleShape)) {
+            androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_bg), contentDescription = null, modifier = Modifier.size(28.dp))
+            androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_wave), contentDescription = null, modifier = Modifier.size(28.dp).scale(1.45f))
         }
         Spacer(Modifier.width(8.dp))
         Text("WristBridge", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)

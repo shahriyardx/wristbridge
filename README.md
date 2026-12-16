@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.png" width="128" alt="WristBridge logo"></p>
+
 # WristBridge
 
 Use a Samsung Galaxy Watch (Wear OS 4+) with an iPhone. Open source, no iPhone app, no cloud.

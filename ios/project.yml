@@ -17,6 +17,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.wristbridge.ios
         PRODUCT_NAME: WristBridge
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: WristBridge/WristBridge.entitlements
         GENERATE_INFOPLIST_FILE: YES
         MARKETING_VERSION: "0.2.0"
