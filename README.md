@@ -22,10 +22,11 @@ Samsung Galaxy Watches only officially work with Android phones. **WristBridge**
 | Camera shutter for the iPhone Camera app | Change watch settings from your iPhone |
 
 <p align="center">
-  <img src="docs/assets/screenshots/watch-home.png" width="200" alt="Watch home">
-  <img src="docs/assets/screenshots/watch-music-tile.png" width="200" alt="Music tile">
-  <img src="docs/assets/screenshots/watch-settings.png" width="200" alt="Settings">
-  <img src="docs/assets/screenshots/watch-camera.png" width="200" alt="Camera shutter">
+  <img src="docs/assets/screenshots/watch-home.png" width="220" alt="Watch home: iPhone status and today's health">
+  &nbsp;
+  <img src="docs/assets/screenshots/watch-music-tile.png" width="220" alt="Music tile controlling the iPhone">
+  &nbsp;
+  <img src="docs/assets/screenshots/watch-camera.png" width="220" alt="Camera shutter for the iPhone Camera app">
 </p>
 
 ## Before you start
