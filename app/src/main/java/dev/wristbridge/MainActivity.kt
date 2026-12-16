@@ -3,6 +3,13 @@ package dev.wristbridge
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import dev.wristbridge.link.Frame
+import dev.wristbridge.link.FrameType
+import dev.wristbridge.link.WatchGattServer
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -103,8 +110,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Filled in with the Find iPhone feature. */
-    private fun findPhone() = Unit
+    /** Asks the iPhone app to post a loud notification; needs the app installed (it can be in the background). */
+    private fun findPhone() {
+        lifecycleScope.launch {
+            val sent = WatchGattServer.active?.send(Frame.json(FrameType.FIND_PHONE, JSONObject())) == true
+            Toast.makeText(
+                this@MainActivity,
+                if (sent) "Ringing your iPhone" else "Open WristBridge on iPhone once",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     companion object {
         const val EXTRA_ROUTE = "route"

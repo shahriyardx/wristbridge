@@ -26,4 +26,8 @@ object BridgeState {
     internal val mutableHealthPaused = MutableStateFlow(false)
     /** True after 24 h without the iPhone app confirming a health sync. */
     val healthPaused: StateFlow<Boolean> = mutableHealthPaused
+
+    internal val mutablePhoneBattery = MutableStateFlow<Pair<Int, Boolean>?>(null)
+    /** iPhone battery percent and charging flag, from the iPhone app. */
+    val phoneBattery: StateFlow<Pair<Int, Boolean>?> = mutablePhoneBattery
 }

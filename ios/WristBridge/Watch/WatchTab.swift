@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WatchTab: View {
     @Environment(WatchLink.self) private var link
+    @Environment(Extras.self) private var extras
     @State private var showLog = false
 
     var body: some View {
@@ -17,6 +18,17 @@ struct WatchTab: View {
                             .glassEffect(.regular.tint(.peach.opacity(0.4)), in: .rect(cornerRadius: 20))
                     }
                     StatusCard(link: link)
+                    Button {
+                        Task { await extras.toggleFindWatch() }
+                    } label: {
+                        Label(extras.watchRinging ? "Stop ringing" : "Find my watch", systemImage: extras.watchRinging ? "speaker.slash.fill" : "dot.radiowaves.left.and.right")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(extras.watchRinging ? .peach : .lavender)
+                    .disabled(link.state != .ready)
                 }
                 .padding()
             }

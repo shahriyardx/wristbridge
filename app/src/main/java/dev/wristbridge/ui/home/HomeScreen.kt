@@ -133,9 +133,10 @@ private fun StatusCard() {
     val link by BridgeState.link.collectAsStateWithLifecycle()
     val name by BridgeState.phoneName.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    val battery by BridgeState.phoneBattery.collectAsStateWithLifecycle()
     val (label, dot) = when {
         name == null -> "Not paired" to colors.outline
-        link is LinkState.Connected -> "Connected" to colors.tertiary
+        link is LinkState.Connected -> (battery?.let { (level, charging) -> "Connected · $level%" + if (charging) " ⚡" else "" } ?: "Connected") to colors.tertiary
         else -> "Reconnecting…" to colors.secondary
     }
     Row(
