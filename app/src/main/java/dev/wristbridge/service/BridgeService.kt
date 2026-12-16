@@ -22,12 +22,14 @@ import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
 import dev.wristbridge.pairing.bondedIphone
+import dev.wristbridge.pbap.ContactsRepository
 import dev.wristbridge.tile.NowPlayingTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -81,6 +83,11 @@ class BridgeService : Service() {
                 val text = if (state is LinkState.Connected) "Connected to ${iphone.name ?: "iPhone"}" else "Reconnecting to iPhone"
                 getSystemService(NotificationManager::class.java).notify(ONGOING_ID, ongoing(text))
             }
+        }
+        scope.launch {
+            // Contacts change rarely: refresh once per service start, after the iPhone is reachable.
+            link.state.first { it is LinkState.Connected }
+            ContactsRepository.get(this@BridgeService).refresh(iphone.address)
         }
         link.connect(iphone.address)
     }
