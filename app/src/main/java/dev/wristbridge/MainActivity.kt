@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -65,11 +67,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("contact/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { entry ->
-                            val contact = ContactsRepository.get(this@MainActivity).contacts.value.getOrNull(entry.arguments?.getInt("i") ?: -1)
+                            val contacts by ContactsRepository.get(this@MainActivity).contacts.collectAsStateWithLifecycle()
+                            val contact = contacts.getOrNull(entry.arguments?.getInt("i") ?: -1)
                             if (contact != null) ContactDetailScreen(contact.name, contact.numbers)
                         }
                         composable("recent/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { entry ->
-                            val call = ContactsRepository.get(this@MainActivity).recent.value.getOrNull(entry.arguments?.getInt("i") ?: -1)
+                            val recent by ContactsRepository.get(this@MainActivity).recent.collectAsStateWithLifecycle()
+                            val call = recent.getOrNull(entry.arguments?.getInt("i") ?: -1)
                             if (call != null) ContactDetailScreen(call.name ?: call.number, listOf(Phone("Phone", call.number)))
                         }
                         composable("diagnostics") { DiagnosticsScreen() }
