@@ -21,7 +21,7 @@ struct WatchTab: View {
                             .font(.subheadline)
                             .padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .glassEffect(.regular.tint(.peach.opacity(0.4)), in: .rect(cornerRadius: 20))
+                            .background(Color.orange.opacity(0.15), in: .rect(cornerRadius: 20, style: .continuous))
                     }
                     StatusCard(link: link)
                     quickActions
@@ -48,13 +48,13 @@ struct WatchTab: View {
             QuickAction(
                 title: extras.watchRinging ? "Stop" : "Find",
                 symbol: extras.watchRinging ? "speaker.slash.fill" : "dot.radiowaves.left.and.right",
-                tint: extras.watchRinging ? .peach : settings.accentColor
+                tint: extras.watchRinging ? .orange : settings.accentColor
             ) { Task { await extras.toggleFindWatch() } }
-            QuickAction(title: health.isSyncing ? "Syncing" : "Sync", symbol: "heart.text.square.fill", tint: .pink) {
+            QuickAction(title: health.isSyncing ? "Syncing" : "Sync", symbol: "arrow.triangle.2.circlepath", tint: .heart) {
                 Task { await health.syncNow(); await stats.refresh() }
             }
             PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {
-                QuickActionLabel(title: "Send", symbol: "photo.on.rectangle.angled", tint: .mint)
+                QuickActionLabel(title: "Send", symbol: "photo.on.rectangle.angled", tint: .distance)
             }
             .buttonStyle(.plain)
         }
@@ -66,34 +66,34 @@ struct WatchTab: View {
 
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Today", systemImage: "figure.walk").font(.headline).foregroundStyle(settings.accentColor)
+            Label("Today", systemImage: "figure.walk").font(.subheadline.weight(.semibold)).foregroundStyle(Color.steps)
             HStack(spacing: 18) {
                 ZStack {
-                    Circle().stroke(Color.peach.opacity(0.2), lineWidth: 10)
+                    Circle().stroke(Color.steps.opacity(0.18), lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: StepGoal.progress(steps: stats.steps))
-                        .stroke(Color.peach, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .stroke(Color.steps, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        Text(Int(stats.steps).formatted()).font(.headline)
+                        Text(Int(stats.steps).formatted()).font(.system(.title3, design: .rounded).weight(.bold))
                         Text("steps").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 .frame(width: 86, height: 86)
                 VStack(alignment: .leading, spacing: 10) {
-                    miniStat(symbol: "heart.fill", color: .pink,
+                    miniStat(symbol: "heart.fill", color: .heart,
                              value: stats.heartSummary.map { "\(Int($0.avg)) bpm avg" } ?? "No heart rate yet")
-                    miniStat(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .mint,
+                    miniStat(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .distance,
                              value: stats.distanceKm.formatted(.number.precision(.fractionLength(2))) + " km")
-                    miniStat(symbol: "stairs", color: .lavender, value: "\(Int(stats.floors)) floors")
+                    miniStat(symbol: "stairs", color: .floors, value: "\(Int(stats.floors)) floors")
                 }
             }
             Text(health.lastSync.map { "Synced " + $0.formatted(.relative(presentation: .named)) } ?? "Not synced yet")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(20)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .card()
     }
 
     private func miniStat(symbol: String, color: Color, value: String) -> some View {
@@ -105,7 +105,7 @@ struct WatchTab: View {
     private var onWatchCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("On your watch", systemImage: "folder.fill").font(.headline).foregroundStyle(settings.accentColor)
+                Label("On your watch", systemImage: "folder.fill").font(.subheadline.weight(.semibold)).foregroundStyle(settings.accentColor)
                 Spacer()
                 Text(files.items.isEmpty ? "" : "\(files.items.count) files").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -117,7 +117,8 @@ struct WatchTab: View {
                     HStack(spacing: 12) {
                         Image(systemName: file.symbol)
                             .frame(width: 34, height: 34)
-                            .background(Color.mint.opacity(0.2), in: .rect(cornerRadius: 10))
+                            .foregroundStyle(settings.accentColor)
+                            .background(settings.accentColor.opacity(0.12), in: .rect(cornerRadius: 10, style: .continuous))
                         Text(file.name).font(.subheadline).lineLimit(1)
                         Spacer()
                         Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
@@ -126,9 +127,9 @@ struct WatchTab: View {
                 }
             }
         }
-        .padding(20)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .card()
     }
 }
 
@@ -152,14 +153,15 @@ private struct QuickActionLabel: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.title2)
-                .foregroundStyle(tint)
-                .frame(height: 28)
-            Text(title).font(.subheadline.weight(.semibold))
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(tint, in: .circle)
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
+        .padding(.vertical, 14)
+        .card()
     }
 }
 
@@ -172,7 +174,7 @@ private struct StatusCard: View {
                 Circle().stroke(.quaternary, lineWidth: 8)
                 Circle()
                     .trim(from: 0, to: Double(link.watchBattery ?? 0) / 100)
-                    .stroke(Color.mint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(Color.green, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Image(systemName: "applewatch.side.right").font(.title2)
             }
@@ -180,14 +182,14 @@ private struct StatusCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(link.watchName ?? "Galaxy Watch").font(.title3.bold())
                 Label(link.state.rawValue, systemImage: link.state == .ready ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
-                    .foregroundStyle(link.state == .ready ? Color.mint : .secondary)
+                    .foregroundStyle(link.state == .ready ? Color.green : .secondary)
                 if let battery = link.watchBattery {
                     Text("Battery \(battery)%").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             Spacer()
         }
-        .padding(20)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .padding(18)
+        .card()
     }
 }
