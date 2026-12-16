@@ -22,4 +22,8 @@ object BridgeState {
     internal val mutablePhoneAppConnected = MutableStateFlow(false)
     /** True while the WristBridge iPhone app is subscribed to the watch's service. */
     val phoneAppConnected: StateFlow<Boolean> = mutablePhoneAppConnected
+
+    internal val mutableHealthPaused = MutableStateFlow(false)
+    /** True after 24 h without the iPhone app confirming a health sync. */
+    val healthPaused: StateFlow<Boolean> = mutableHealthPaused
 }

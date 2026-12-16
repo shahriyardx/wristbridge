@@ -54,6 +54,7 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
         TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Logo() }
             item { StatusCard() }
+            item { HealthPausedCard() }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
@@ -71,6 +72,23 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
                 }
             }
         }
+    }
+}
+
+/** Shown when the iPhone app hasn't synced health data for a day (e.g. its 7-day signature expired). */
+@Composable
+private fun HealthPausedCard() {
+    val paused by BridgeState.healthPaused.collectAsStateWithLifecycle()
+    if (!paused) return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text("Health sync paused", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text("Open WristBridge on iPhone", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
 

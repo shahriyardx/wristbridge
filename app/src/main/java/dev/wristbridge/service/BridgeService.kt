@@ -26,6 +26,8 @@ import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.health.HealthStore
+import dev.wristbridge.health.HealthSyncHandler
 import dev.wristbridge.health.PassiveCollector
 import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
@@ -107,6 +109,8 @@ class BridgeService : Service() {
         scope.launch { PassiveCollector.register(this@BridgeService) }
         val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
         scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
+        val healthSync = HealthSyncHandler(HealthStore.get(this), gattServer).also { it.start(scope) }
+        scope.launch { healthSync.paused.collect { BridgeState.mutableHealthPaused.value = it } }
         ContextCompat.registerReceiver(
             this, bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
