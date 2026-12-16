@@ -33,6 +33,7 @@ struct WatchTab: View {
                 .padding()
             }
             .navigationTitle("Watch")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Diagnostics", systemImage: "waveform.path.ecg") { showLog = true }

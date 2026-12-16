@@ -41,6 +41,7 @@ struct FilesTab: View {
             }
             .refreshable { await files.refresh() }
             .navigationTitle("Files")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {

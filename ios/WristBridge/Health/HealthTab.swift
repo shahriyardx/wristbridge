@@ -47,6 +47,7 @@ struct HealthTab: View {
                 .padding()
             }
             .navigationTitle("Health")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 
