@@ -1,0 +1,38 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: watch
+    attributes:
+      label: Watch model and Wear OS version
+      placeholder: Galaxy Watch7, Wear OS 6
+    validations:
+      required: true
+  - type: input
+    id: iphone
+    attributes:
+      label: iPhone model and iOS version
+      placeholder: iPhone 16 Pro, iOS 26.2
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Notifications, Calls, Music, Contacts, Camera shutter, Health sync, Files, Find my watch / iPhone, Settings, Setup / pairing, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "Watch: `adb logcat --pid=$(adb shell pidof dev.wristbridge)`. iPhone: Settings › About › Link Log."
+      render: text

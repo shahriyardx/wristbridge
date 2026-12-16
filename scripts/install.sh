@@ -4,6 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}
+export ANDROID_HOME=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}
 
 name=$(timeout 6 dns-sd -B _adb-tls-connect._tcp 2>/dev/null | awk 'NR>4 && $2=="Add" {print $7; exit}')
 [ -n "$name" ] || { echo "Watch not found. Turn on Wireless debugging and keep the screen awake."; exit 1; }
