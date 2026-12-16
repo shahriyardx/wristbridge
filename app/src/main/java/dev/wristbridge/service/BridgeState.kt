@@ -18,4 +18,8 @@ object BridgeState {
 
     internal val mutableNowPlaying = MutableStateFlow(NowPlaying.EMPTY)
     val nowPlaying: StateFlow<NowPlaying> = mutableNowPlaying
+
+    internal val mutablePhoneAppConnected = MutableStateFlow(false)
+    /** True while the WristBridge iPhone app is subscribed to the watch's service. */
+    val phoneAppConnected: StateFlow<Boolean> = mutablePhoneAppConnected
 }

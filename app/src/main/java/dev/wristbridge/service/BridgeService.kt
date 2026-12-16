@@ -26,6 +26,7 @@ import dev.wristbridge.ancs.AndroidPoster
 import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
+import dev.wristbridge.link.WatchGattServer
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
 import dev.wristbridge.settings.SettingsStore
@@ -47,6 +48,7 @@ class BridgeService : Service() {
     private var ancs: AncsClient? = null
     private var ams: AmsClient? = null
     private var media: MediaSessionMirror? = null
+    private var gattServer: WatchGattServer? = null
     @Volatile private var muted = emptySet<String>()
     @Volatile private var vibrate = true
 
@@ -101,6 +103,8 @@ class BridgeService : Service() {
             link.state.first { it is LinkState.Connected }
             BridgeState.phoneAddress.value?.let { ContactsRepository.get(this@BridgeService).refresh(it) }
         }
+        val gattServer = WatchGattServer(this, scope).also { this.gattServer = it; it.start() }
+        scope.launch { gattServer.phoneAppConnected.collect { BridgeState.mutablePhoneAppConnected.value = it } }
         ContextCompat.registerReceiver(
             this, bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -136,6 +140,7 @@ class BridgeService : Service() {
 
     override fun onDestroy() {
         if (link != null) unregisterReceiver(bluetoothOn)
+        gattServer?.stop()
         ancs?.stop()
         ams?.stop()
         media?.release()
