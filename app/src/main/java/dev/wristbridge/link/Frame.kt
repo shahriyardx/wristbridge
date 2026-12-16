@@ -55,6 +55,11 @@ class FrameAssembler {
         while (data.size >= 5) {
             val length = (data[1].toLong() and 0xFF) or ((data[2].toLong() and 0xFF) shl 8) or
                 ((data[3].toLong() and 0xFF) shl 16) or ((data[4].toLong() and 0xFF) shl 24)
+            if (length > MAX_FRAME) {
+                // A corrupt header would otherwise buffer forever; drop everything and resync on the next frame.
+                data = ByteArray(0)
+                break
+            }
             if (data.size < 5 + length) break
             frames += Frame(data[0].toInt() and 0xFF, data.copyOfRange(5, 5 + length.toInt()))
             data = data.copyOfRange(5 + length.toInt(), data.size)
@@ -65,4 +70,8 @@ class FrameAssembler {
     }
 
     fun reset() = buffer.reset()
+
+    private companion object {
+        const val MAX_FRAME = 1L shl 20
+    }
 }

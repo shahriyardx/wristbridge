@@ -13,6 +13,10 @@ final class HealthSync {
 
     @ObservationIgnored private let link: WatchLink
     @ObservationIgnored private let store = HKHealthStore()
+    @ObservationIgnored private var watchStore: String {
+        get { UserDefaults.standard.string(forKey: "healthStore") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "healthStore") }
+    }
     @ObservationIgnored private var cursor: Int64 {
         get { Int64(UserDefaults.standard.integer(forKey: "healthCursor")) }
         set { UserDefaults.standard.set(Int(newValue), forKey: "healthCursor") }
@@ -43,17 +47,23 @@ final class HealthSync {
         defer { isSyncing = false }
         do {
             while true {
-                let batch = try await requestBatch(after: cursor)
-                let samples = batch.samples.compactMap(HealthMapper.sample)
-                if !samples.isEmpty { try await store.save(samples) }
-                if batch.last > cursor {
-                    cursor = batch.last
-                    try await link.send(Frame.json(.healthAck, Ack(upTo: batch.last)))
+                var batch = try await requestBatch(after: cursor)
+                if let id = batch.store, id != watchStore {
+                    // The watch app was reinstalled: its ids restarted, so start over under the new store id.
+                    watchStore = id
+                    cursor = 0
+                    batch = try await requestBatch(after: 0)
                 }
+                let storeId = watchStore
+                let samples = batch.samples.compactMap { HealthMapper.sample($0, store: storeId) }
+                if !samples.isEmpty { try await store.save(samples) }
+                if batch.last > cursor { cursor = batch.last }
                 syncedCount += samples.count
                 UserDefaults.standard.set(syncedCount, forKey: "healthSyncedCount")
                 if batch.samples.isEmpty { break }
             }
+            // Always acknowledge, even with nothing new, so the watch knows the iPhone is still syncing.
+            try await link.send(Frame.json(.healthAck, Ack(upTo: cursor)))
             lastSync = .now
             UserDefaults.standard.set(lastSync, forKey: "healthLastSync")
             lastError = nil
@@ -90,5 +100,5 @@ final class HealthSync {
 
     private struct Request: Encodable { let after: Int64; let max: Int }
     private struct Ack: Encodable { let upTo: Int64 }
-    private struct Batch: Decodable, Sendable { let samples: [WatchSample]; let last: Int64 }
+    private struct Batch: Decodable, Sendable { let samples: [WatchSample]; let last: Int64; let store: String? }
 }

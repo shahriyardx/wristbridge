@@ -17,7 +17,8 @@ enum HealthMapper {
 
     /// The HealthKit sample for a watch reading, or nil for unknown types and implausible values.
     /// The sync identifier is the watch id, so a re-sent batch replaces instead of duplicating.
-    static func sample(_ s: WatchSample) -> HKQuantitySample? {
+    /// `store` is the watch database id; a reinstalled watch app starts numbering again under a new store.
+    static func sample(_ s: WatchSample, store: String) -> HKQuantitySample? {
         let mapped: (HKQuantityTypeIdentifier, HKUnit, ClosedRange<Double>)
         switch s.type {
         case "steps": mapped = (.stepCount, .count(), 0...100_000)
@@ -32,7 +33,7 @@ enum HealthMapper {
             quantity: HKQuantity(unit: mapped.1, doubleValue: s.value),
             start: Date(timeIntervalSince1970: Double(s.start) / 1000),
             end: Date(timeIntervalSince1970: Double(s.end) / 1000),
-            metadata: [HKMetadataKeySyncIdentifier: "wb-\(s.id)", HKMetadataKeySyncVersion: 1]
+            metadata: [HKMetadataKeySyncIdentifier: "wb-\(store)-\(s.id)", HKMetadataKeySyncVersion: 1]
         )
     }
 }

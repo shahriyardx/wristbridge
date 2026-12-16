@@ -34,4 +34,19 @@ final class FileTransfersTests: XCTestCase {
         XCTAssertEqual(offset, 123_456_789)
         XCTAssertEqual(bytes, Data([1, 2, 3]))
     }
+
+    func testSafeFileNameStripsPaths() {
+        XCTAssertEqual(FileTransfers.safeFileName("../../Library/x.db"), "x.db")
+        XCTAssertEqual(FileTransfers.safeFileName(""), "file")
+    }
+
+    @MainActor
+    func testBulkCloseEndsFrameStreams() async {
+        let bulk = BulkChannel()
+        let frames = bulk.frames()
+        bulk.close()
+        var count = 0
+        for await _ in frames { count += 1 }
+        XCTAssertEqual(count, 0)
+    }
 }

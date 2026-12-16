@@ -12,8 +12,9 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-fun batchJson(samples: List<HealthSample>, last: Long): JSONObject = JSONObject()
+fun batchJson(samples: List<HealthSample>, last: Long, store: String): JSONObject = JSONObject()
     .put("last", last)
+    .put("store", store)
     .put(
         "samples",
         JSONArray(samples.map { JSONObject().put("id", it.id).put("type", it.type).put("start", it.start).put("end", it.end).put("value", it.value) }),
@@ -32,7 +33,7 @@ class HealthSyncHandler(private val store: HealthStore, private val server: Watc
                     FrameType.HEALTH_REQUEST -> {
                         val req = frame.json()
                         val (samples, last) = batcher.batch(req.optLong("after"), req.optInt("max", 50).coerceIn(1, 200))
-                        server.send(Frame.json(FrameType.HEALTH_BATCH, batchJson(samples, last)))
+                        server.send(Frame.json(FrameType.HEALTH_BATCH, batchJson(samples, last, store.storeId)))
                     }
                     FrameType.HEALTH_ACK -> {
                         batcher.ack(frame.json().optLong("upTo"))

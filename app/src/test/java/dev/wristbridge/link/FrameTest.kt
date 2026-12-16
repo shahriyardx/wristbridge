@@ -53,4 +53,13 @@ class FrameTest {
         val out = chunks.flatMap { assembler.feed(it) }.single()
         assertArrayEquals(frame.payload, out.payload)
     }
+
+    @Test
+    fun `assembler drops a frame header claiming an absurd length`() {
+        val bogus = byteArrayOf(0x01, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F)
+        val assembler = FrameAssembler()
+        assertEquals(0, assembler.feed(bogus).size)
+        val next = Frame.json(FrameType.FIND_PHONE, JSONObject()).encode()
+        assertEquals(listOf(FrameType.FIND_PHONE), assembler.feed(next).map { it.type })
+    }
 }

@@ -59,6 +59,12 @@ final class FileTransfers {
 
     // MARK: Pure helpers (tested)
 
+    /// The last path component only, so a name from the watch can't escape the target folder.
+    nonisolated static func safeFileName(_ name: String) -> String {
+        let last = (name as NSString).lastPathComponent
+        return last.isEmpty || last == "." || last == ".." || last == "/" ? "file" : last
+    }
+
     nonisolated static func estimate(bytes: Int64, rate: Double = 100_000) -> TimeInterval { Double(bytes) / rate }
 
     nonisolated static func chunkOffsets(size: Int, from: Int, chunk: Int) -> [Int] { Array(stride(from: from, to: size, by: chunk)) }
@@ -108,7 +114,7 @@ final class FileTransfers {
         run("Saving \(file.name)") { [self] in
             let data = try await download(file)
             if file.isMedia {
-                let url = FileManager.default.temporaryDirectory.appending(path: file.name)
+                let url = FileManager.default.temporaryDirectory.appending(path: Self.safeFileName(file.name))
                 try data.write(to: url)
                 defer { try? FileManager.default.removeItem(at: url) }
                 guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { throw TransferError.photosDenied }
@@ -117,7 +123,7 @@ final class FileTransfers {
                 }
                 message = "Saved to Photos"
             } else {
-                try data.write(to: URL.documentsDirectory.appending(path: file.name))
+                try data.write(to: Self.uniqueURL(in: .documentsDirectory, name: Self.safeFileName(file.name)))
                 message = "Saved to Files › WristBridge"
             }
         }
@@ -181,7 +187,7 @@ final class FileTransfers {
                 return
             } catch let error as WatchLink.LinkError where attempt < 2 {
                 LinkLog.shared.append("upload retry after \(error)")
-                try await Task.sleep(for: .seconds(2))
+                try await waitForBulk()
             }
         }
     }
@@ -193,6 +199,12 @@ final class FileTransfers {
             let frames = link.bulk.frames()
             do {
                 try await link.send(Frame.json(.fileGet, FileGet(id: file.id, offset: incoming.received)))
+                let idle = Task { [weak link] in
+                    // No chunk for 15 s: treat the channel as dead so the retry path runs.
+                    try await Task.sleep(for: .seconds(15))
+                    link?.bulk.close()
+                }
+                defer { idle.cancel() }
                 for await frame in frames {
                     try Task.checkCancellation()
                     if frame.type == .fileChunk {
@@ -207,10 +219,30 @@ final class FileTransfers {
                 throw WatchLink.LinkError.notConnected
             } catch let error as WatchLink.LinkError where attempt < 2 {
                 LinkLog.shared.append("download retry after \(error)")
-                try await Task.sleep(for: .seconds(2))
+                try await waitForBulk()
             }
         }
         throw TransferError.corrupted
+    }
+
+    /// Waits up to 20 s for the bulk channel to come back after a drop.
+    private func waitForBulk() async throws {
+        for _ in 0..<40 where !link.bulk.isOpen {
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        if !link.bulk.isOpen { throw WatchLink.LinkError.notConnected }
+    }
+
+    private static func uniqueURL(in folder: URL, name: String) -> URL {
+        var url = folder.appending(path: name)
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path()) {
+            url = folder.appending(path: ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
+            n += 1
+        }
+        return url
     }
 
     enum TransferError: LocalizedError {

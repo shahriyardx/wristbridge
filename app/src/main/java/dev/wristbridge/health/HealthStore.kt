@@ -11,7 +11,16 @@ class HealthStore private constructor(context: Context) :
 
     private val prefs = context.getSharedPreferences("health", Context.MODE_PRIVATE)
 
+    /** New id whenever the database is (re)created, so the iPhone can tell a fresh store from an old cursor. */
+    val storeId: String
+        get() = prefs.getString(KEY_STORE_ID, null) ?: newStoreId()
+
+    private fun newStoreId(): String = java.util.UUID.randomUUID().toString().take(8).also {
+        prefs.edit().putString(KEY_STORE_ID, it).apply()
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
+        newStoreId()
         db.execSQL(
             "CREATE TABLE samples (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, start INTEGER NOT NULL, " +
                 "`end` INTEGER NOT NULL, value REAL NOT NULL, acked INTEGER NOT NULL DEFAULT 0, UNIQUE(type, start, `end`))",
@@ -65,6 +74,7 @@ class HealthStore private constructor(context: Context) :
 
     companion object {
         private const val KEY_LAST_ACK = "last_ack_at"
+        private const val KEY_STORE_ID = "store_id"
         @Volatile private var instance: HealthStore? = null
 
         fun get(context: Context): HealthStore =

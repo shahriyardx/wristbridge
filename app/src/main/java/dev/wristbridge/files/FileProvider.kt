@@ -9,6 +9,10 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
+/** A plain file name inside the app folder, or null for anything that could escape it. */
+fun safeAppName(name: String): String? =
+    name.takeIf { it.isNotBlank() && '/' !in it && '\\' !in it && it != "." && it != ".." }
+
 data class FileItem(val id: String, val name: String, val size: Long, val mime: String, val date: Long)
 
 /**
@@ -34,7 +38,7 @@ class FileProvider(private val context: Context) {
     fun item(id: String): FileItem? = (mediaItems() + appItems()).firstOrNull { it.id == id }
 
     fun open(id: String): InputStream? = when {
-        id.startsWith("app:") -> File(appDir, id.removePrefix("app:")).takeIf { it.isFile }?.inputStream()
+        id.startsWith("app:") -> safeAppName(id.removePrefix("app:"))?.let { File(appDir, it) }?.takeIf { it.isFile }?.inputStream()
         else -> uri(id)?.let { runCatching { context.contentResolver.openInputStream(it) }.getOrNull() }
     }
 
@@ -46,7 +50,7 @@ class FileProvider(private val context: Context) {
             else -> null
         }
         if (collection == null) {
-            val file = File(appDir, name.substringAfterLast('/'))
+            val file = File(appDir, safeAppName(name.substringAfterLast('/')) ?: "file")
             return Created("app:${file.name}", file.outputStream()) { ok -> if (!ok) file.delete() }
         }
         val values = ContentValues().apply {
@@ -66,7 +70,7 @@ class FileProvider(private val context: Context) {
 
     /** Only the app's own files and media it created can be deleted without asking on the watch. */
     fun delete(id: String): Boolean = when {
-        id.startsWith("app:") -> File(appDir, id.removePrefix("app:")).delete()
+        id.startsWith("app:") -> safeAppName(id.removePrefix("app:"))?.let { File(appDir, it).delete() } ?: false
         else -> uri(id)?.let { runCatching { context.contentResolver.delete(it, null, null) > 0 }.getOrDefault(false) } ?: false
     }
 

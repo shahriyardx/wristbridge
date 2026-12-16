@@ -8,7 +8,6 @@ import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
-import java.util.concurrent.Executors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,10 +42,12 @@ class HidShutter(private val context: Context) {
     private val _state = MutableStateFlow(ShutterState.Off)
     val state: StateFlow<ShutterState> = _state
 
-    private val executor = Executors.newSingleThreadExecutor()
+    // Callbacks are tiny; the main executor avoids leaking a thread per screen visit.
+    private val executor = context.mainExecutor
     private var hid: BluetoothHidDevice? = null
     private var target: BluetoothDevice? = null
     @Volatile private var connected: BluetoothDevice? = null
+    @Volatile private var closed = false
 
     private val callback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
@@ -69,11 +70,17 @@ class HidShutter(private val context: Context) {
             _state.value = ShutterState.Unavailable
             return
         }
+        closed = false
         target = adapter.getRemoteDevice(iphoneAddress)
         _state.value = ShutterState.Connecting
         val ok = adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                 val device = proxy as BluetoothHidDevice
+                if (closed) {
+                    // The screen was left before the proxy arrived: don't register a keyboard nobody will close.
+                    adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, device)
+                    return
+                }
                 hid = device
                 val sdp = BluetoothHidDeviceAppSdpSettings(
                     "WristBridge Shutter", "Camera shutter", "WristBridge", BluetoothHidDevice.SUBCLASS1_NONE, ShutterReports.DESCRIPTOR,
@@ -98,7 +105,13 @@ class HidShutter(private val context: Context) {
         return h.sendReport(device, ShutterReports.REPORT_ID, ShutterReports.RELEASE)
     }
 
+    /** Gives up on a connection attempt that never completed. */
+    fun markUnavailable() {
+        if (_state.value == ShutterState.Connecting) _state.value = ShutterState.Unavailable
+    }
+
     fun close() {
+        closed = true
         _state.value = ShutterState.Off
         val h = hid ?: return
         connected?.let { runCatching { h.disconnect(it) } }

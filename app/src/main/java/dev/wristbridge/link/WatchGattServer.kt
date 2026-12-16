@@ -125,13 +125,23 @@ class WatchGattServer(private val context: Context, private val scope: Coroutine
     suspend fun send(frame: Frame): Boolean = sendLock.withLock {
         val device = subscriber ?: return false
         val gattServer = server ?: return false
+        // Once a frame has started, every chunk must go out or the iPhone's assembler desyncs; retry, never stop midway.
+        var ok = true
         for (chunk in frame.chunks(mtu - 3)) {
-            while (notificationSent.tryReceive().isSuccess) { /* drop stale confirmations */ }
-            if (gattServer.notifyCharacteristicChanged(device, events, false, chunk) != BluetoothStatusCodes.SUCCESS) return false
-            val status = withTimeoutOrNull(2_000) { notificationSent.receive() } ?: return false
-            if (status != BluetoothGatt.GATT_SUCCESS) return false
+            var sent = false
+            repeat(3) { attempt ->
+                if (sent) return@repeat
+                while (notificationSent.tryReceive().isSuccess) { /* drop stale confirmations */ }
+                if (gattServer.notifyCharacteristicChanged(device, events, false, chunk) == BluetoothStatusCodes.SUCCESS) {
+                    val status = withTimeoutOrNull(2_000) { notificationSent.receive() }
+                    sent = status == BluetoothGatt.GATT_SUCCESS || status == null // a missing confirmation still went out
+                } else {
+                    kotlinx.coroutines.delay(50L * (attempt + 1))
+                }
+            }
+            if (!sent) ok = false
         }
-        true
+        ok
     }
 
     /** Low-power advertising lets the iPhone app find this service; off while the app is connected. */

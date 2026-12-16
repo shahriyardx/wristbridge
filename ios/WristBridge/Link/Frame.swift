@@ -67,6 +67,11 @@ final class FrameAssembler {
         while buffer.count >= 5 {
             let start = buffer.startIndex
             let length = (1...4).reduce(0) { $0 | Int(buffer[start + $1]) << (8 * ($1 - 1)) }
+            if length > 1 << 20 {
+                // A corrupt header would otherwise buffer forever; drop everything and resync on the next frame.
+                buffer = Data()
+                break
+            }
             guard buffer.count >= 5 + length else { break }
             let body = buffer.subdata(in: (start + 5)..<(start + 5 + length))
             if let type = FrameType(rawValue: buffer[start]) {

@@ -31,6 +31,14 @@ final class WatchLink: NSObject {
 
     override init() {
         super.init()
+        bulk.onClose = { [weak self] in
+            // Only the L2CAP channel dropped: reopen it while the GATT link is still up.
+            guard let self, self.state == .ready, let psm = self.l2capPSM, let peripheral = self.peripheral else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                if self.state == .ready, !self.bulk.isOpen { peripheral.openL2CAPChannel(psm) }
+            }
+        }
         central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreId])
     }
 
@@ -49,10 +57,20 @@ final class WatchLink: NSObject {
         let task = Task { @MainActor in
             _ = try? await previous?.value
             guard state == .ready, let peripheral, let controlChar else { throw LinkError.notConnected }
-            for chunk in frame.chunks(max: peripheral.maximumWriteValueLength(for: .withResponse)) {
-                try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                    writeWaiter = c
-                    peripheral.writeValue(chunk, for: controlChar, type: .withResponse)
+            // MTU-sized chunks: larger "long writes" use prepared writes, which the watch doesn't support.
+            for chunk in frame.chunks(max: peripheral.maximumWriteValueLength(for: .withoutResponse)) {
+                do {
+                    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                        writeWaiter = c
+                        peripheral.writeValue(chunk, for: controlChar, type: .withResponse)
+                    }
+                } catch {
+                    // A half-sent frame would desync the watch's assembler; resubscribing makes it reset.
+                    if let events = controlChar.service?.characteristics?.first(where: { $0.uuid == Self.events }) {
+                        peripheral.setNotifyValue(false, for: events)
+                        peripheral.setNotifyValue(true, for: events)
+                    }
+                    throw error
                 }
             }
         }

@@ -10,6 +10,8 @@ final class BulkChannel: NSObject {
     private var outgoing = Data()
     private var drainWaiters: [CheckedContinuation<Void, Error>] = []
     private var subscribers: [UUID: AsyncStream<Frame>.Continuation] = [:]
+    /// Called after the channel closes (not after an explicit reattach), so the link can reopen it.
+    var onClose: (() -> Void)?
 
     func frames() -> AsyncStream<Frame> {
         let id = UUID()
@@ -20,7 +22,7 @@ final class BulkChannel: NSObject {
     }
 
     func attach(_ channel: CBL2CAPChannel) {
-        close()
+        if self.channel != nil { close() }
         self.channel = channel
         for case let stream? in [channel.inputStream as Stream?, channel.outputStream] {
             stream.delegate = self
@@ -32,6 +34,9 @@ final class BulkChannel: NSObject {
     }
 
     func close() {
+        // End every reader so a transfer waiting on frames fails fast instead of hanging.
+        subscribers.values.forEach { $0.finish() }
+        subscribers = [:]
         guard let channel else { return }
         for case let stream? in [channel.inputStream as Stream?, channel.outputStream] {
             stream.close()
@@ -84,6 +89,7 @@ extension BulkChannel: StreamDelegate {
             case .endEncountered, .errorOccurred:
                 LinkLog.shared.append("bulk channel closed")
                 close()
+                onClose?()
             default: break
             }
         }

@@ -44,4 +44,11 @@ final class FrameTests: XCTestCase {
         let out = chunks.flatMap { assembler.feed($0) }
         XCTAssertEqual(out.first?.payload, frame.payload)
     }
+
+    func testAssemblerDropsAbsurdLength() throws {
+        let assembler = FrameAssembler()
+        XCTAssertTrue(assembler.feed(Data([0x01, 0xFF, 0xFF, 0xFF, 0x7F])).isEmpty)
+        let next = try Frame.json(.findPhone, [String: Int]())
+        XCTAssertEqual(assembler.feed(next.encode()).map(\.type), [.findPhone])
+    }
 }

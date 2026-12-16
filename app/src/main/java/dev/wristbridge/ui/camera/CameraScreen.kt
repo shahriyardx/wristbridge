@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,12 @@ fun CameraScreen() {
     var countdown by remember { mutableIntStateOf(0) }
     val pulse = remember { Animatable(1f) }
 
+    LaunchedEffect(state) {
+        if (state == ShutterState.Connecting) {
+            delay(10_000)
+            shutter.markUnavailable()
+        }
+    }
     DisposableEffect(address) {
         address?.let { shutter.open(it) }
         onDispose { shutter.close() }
@@ -85,7 +92,8 @@ fun CameraScreen() {
             Text(
                 when (state) {
                     ShutterState.Ready -> if (countdown > 0) "$countdown" else "Ready"
-                    ShutterState.Connecting, ShutterState.Off -> "Connecting…"
+                    ShutterState.Connecting -> "Connecting…"
+                    ShutterState.Off -> if (address == null) "iPhone not connected" else "Connecting…"
                     ShutterState.Unavailable -> "Couldn't connect"
                 },
                 fontSize = if (countdown > 0) 28.sp else 14.sp,

@@ -139,7 +139,15 @@ class BridgeService : Service() {
     /** Bluetooth off kills every GATT client; reconnect once the adapter is back on. */
     private val bluetoothOn = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) reconnect()
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
+                // Bluetooth off kills the GATT server, advertising and the L2CAP socket too.
+                gattServer?.let { server ->
+                    server.stop()
+                    server.start()
+                    bulk?.let { b -> b.stop(); server.l2capPsm = b.start() }
+                }
+                reconnect()
+            }
         }
     }
 
