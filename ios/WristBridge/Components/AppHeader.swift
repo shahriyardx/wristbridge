@@ -4,7 +4,7 @@ import SwiftUI
 /// It scrolls with the content; the compact navigation bar only appears once it has scrolled away.
 struct AppHeader<Accessory: View>: View {
     let title: String
-    @ViewBuilder var accessory: () -> Accessory
+    @ViewBuilder var accessory: @MainActor () -> Accessory
     @Environment(WatchLink.self) private var link
     @State private var showLog = false
 
@@ -49,7 +49,7 @@ extension AppHeader where Accessory == EmptyView {
 
 /// A round glass button sized to sit next to the header's watch button.
 struct HeaderButton<Label: View>: View {
-    @ViewBuilder var label: () -> Label
+    @ViewBuilder var label: @MainActor () -> Label
     var body: some View {
         label()
             .font(.system(size: 17, weight: .semibold))
@@ -86,8 +86,8 @@ private struct AppHeaderNavigation: ViewModifier {
 /// Every tab uses this page so the header and cards sit in exactly the same place.
 struct TabPage<Accessory: View, Content: View>: View {
     let title: String
-    @ViewBuilder var accessory: () -> Accessory
-    @ViewBuilder var content: () -> Content
+    @ViewBuilder var accessory: @MainActor () -> Accessory
+    @ViewBuilder var content: @MainActor () -> Content
 
     var body: some View {
         ScrollView {
@@ -104,7 +104,7 @@ struct TabPage<Accessory: View, Content: View>: View {
 }
 
 extension TabPage where Accessory == EmptyView {
-    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+    init(title: String, @ViewBuilder content: @escaping @MainActor () -> Content) {
         self.init(title: title, accessory: { EmptyView() }, content: content)
     }
 }
@@ -114,7 +114,7 @@ struct GlassSection<Content: View>: View {
     let title: String
     let symbol: String
     var footer: String? = nil
-    @ViewBuilder var content: () -> Content
+    @ViewBuilder var content: @MainActor () -> Content
     @Environment(AppSettings.self) private var settings
 
     var body: some View {

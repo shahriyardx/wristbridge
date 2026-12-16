@@ -66,11 +66,10 @@ Samsung Galaxy Watches only officially work with Android phones. **WristBridge**
 <summary>Build it yourself instead (Mac)</summary>
 
 ```sh
-brew install openjdk@17
-brew install --cask android-commandlinetools
-yes | sdkmanager --licenses
-scripts/install.sh          # set WATCH_IP=<ip> if more than one Android device is on your Wi‑Fi
+scripts/install.sh
 ```
+
+It installs Java and the Android tools if they're missing, finds your watch on the Wi‑Fi (or helps you pair it), builds and installs.
 
 Builds from source are signed with your own debug key. To switch between a self-built app and the release APK, run `adb uninstall dev.wristbridge` first; this deletes health readings the iPhone hasn't synced yet.
 </details>
@@ -91,12 +90,9 @@ Adds Apple Health sync, file transfer, find‑my‑watch and settings.
 
 **From source** (needs Xcode and a free Apple ID):
 
-1. Install the tool once: `brew install xcodegen`
-2. Save your Apple team ID (Xcode › Settings › Accounts › your Apple ID):
-   ```sh
-   echo YOUR_TEAM_ID > ios/.team
-   ```
-3. Connect your iPhone with a cable, turn on **Settings › Privacy & Security › Developer Mode**, then:
+1. Connect your iPhone with a cable and turn on **Settings › Privacy & Security › Developer Mode**.
+2. In Xcode, sign in once under **Settings › Accounts** with your Apple ID.
+3. Run the installer. It installs anything missing, finds your Apple team and your iPhone, and asks if there's a choice:
    ```sh
    ios/install.sh
    ```

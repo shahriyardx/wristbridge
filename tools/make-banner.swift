@@ -1,5 +1,5 @@
 // Renders the README banner (1280x640): logo, name, tagline and a round watch screenshot on a blurple gradient.
-// Run: swift tools/make-banner.swift docs/assets/banner.png
+// Run: swift tools/make-banner.swift docs/assets/banner.png [square-watch-screenshot.png]
 import AppKit
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "banner.png"
@@ -45,7 +45,7 @@ text("Open source · No iPhone app required for the basics", .systemFont(ofSize:
 let watch = NSRect(x: 820, y: 130, width: 380, height: 380)
 NSColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1).setFill()
 NSBezierPath(ovalIn: watch.insetBy(dx: -18, dy: -18)).fill()
-if let shot = NSImage(contentsOfFile: "docs/assets/screenshots/watch-home.png") {
+if let shot = NSImage(contentsOfFile: CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "docs/assets/screenshots/watch-home.png") {
     NSGraphicsContext.saveGraphicsState()
     NSBezierPath(ovalIn: watch).addClip()
     shot.draw(in: watch)
