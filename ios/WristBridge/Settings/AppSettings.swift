@@ -22,7 +22,9 @@ final class AppSettings {
         accent = defaults.string(forKey: "accent") ?? "blurple"
     }
 
-    var accentColor: Color {
+    var accentColor: Color { Self.color(for: accent) }
+
+    nonisolated static func color(for accent: String) -> Color {
         switch accent {
         // Deeper than the watch's pastels so text and controls stay legible on white.
         case "peach": Color(red: 0.95, green: 0.47, blue: 0.29)
