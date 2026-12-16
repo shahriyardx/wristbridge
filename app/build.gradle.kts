@@ -31,6 +31,7 @@ dependencies {
     implementation(libs.wear.protolayout.material3)
     implementation(libs.concurrent.futures)
     implementation(libs.wear.input)
+    implementation(libs.datastore.preferences)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

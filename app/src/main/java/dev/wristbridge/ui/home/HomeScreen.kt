@@ -38,6 +38,7 @@ import dev.wristbridge.ble.LinkState
 import dev.wristbridge.service.BridgeState
 import dev.wristbridge.ui.components.PairEnd
 import dev.wristbridge.ui.components.PairStart
+import dev.wristbridge.ui.components.cookieShape
 
 @Composable
 fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit) {
@@ -50,19 +51,20 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
             }
         },
     ) { padding ->
-        TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { Logo() }
             item { StatusCard() }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = onMusic,
-                        modifier = Modifier.weight(1f).height(64.dp),
+                        modifier = Modifier.weight(1f).height(56.dp),
                         shape = PairStart,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
                     ) { PairLabel(R.drawable.ic_play, "Music") }
                     Button(
                         onClick = onContacts,
-                        modifier = Modifier.weight(1f).height(64.dp),
+                        modifier = Modifier.weight(1f).height(56.dp),
                         shape = PairEnd,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
                     ) { PairLabel(R.drawable.ic_person, "People") }
@@ -72,10 +74,22 @@ fun HomeScreen(onMusic: () -> Unit, onContacts: () -> Unit, onSettings: () -> Un
     }
 }
 
+/** The app mark (watch ring + phone, as on the launcher icon) and name; fills the narrow top of the round screen. */
+@Composable
+private fun Logo() {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).clip(cookieShape(bumps = 8, depth = 0.07f)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("WristBridge", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
 @Composable
 private fun PairLabel(icon: Int, text: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
@@ -95,7 +109,7 @@ private fun StatusCard() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(colors.surfaceContainer)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

@@ -23,6 +23,7 @@ import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
 import dev.wristbridge.pairing.bondedIphone
 import dev.wristbridge.pbap.ContactsRepository
+import dev.wristbridge.settings.SettingsStore
 import dev.wristbridge.tile.NowPlayingTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,8 @@ class BridgeService : Service() {
     private var ancs: AncsClient? = null
     private var ams: AmsClient? = null
     private var media: MediaSessionMirror? = null
+    @Volatile private var muted = emptySet<String>()
+    @Volatile private var vibrate = true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,8 +66,12 @@ class BridgeService : Service() {
         BridgeState.mutablePhoneAddress.value = iphone.address
 
         val link = PhoneLink(this).also { link = it }
-        val mirror = NotificationMirror(AndroidPoster(this) { true }) { emptySet() }
-        ancs = AncsClient(link, mirror).also { it.start(scope) }
+        val settings = SettingsStore(this)
+        scope.launch { settings.mutedApps.collect { muted = it } }
+        scope.launch { settings.vibrate.collect { vibrate = it } }
+        val mirror = NotificationMirror(AndroidPoster(this) { vibrate }) { muted }
+        ancs = AncsClient(link, mirror) { appId, name -> scope.launch { settings.addSeenApp(appId, name) } }
+            .also { it.start(scope) }
         val ams = AmsClient(link).also { this.ams = it; it.start(scope) }
         val media = MediaSessionMirror(this, ams).also { this.media = it }
         scope.launch {

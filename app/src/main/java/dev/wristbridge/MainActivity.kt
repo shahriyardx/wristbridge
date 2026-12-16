@@ -19,11 +19,19 @@ import dev.wristbridge.pbap.Phone
 import dev.wristbridge.ui.contacts.ContactDetailScreen
 import dev.wristbridge.ui.contacts.ContactsScreen
 import dev.wristbridge.ui.diagnostics.DiagnosticsScreen
+import dev.wristbridge.ui.onboarding.OnboardingScreen
+import dev.wristbridge.ui.settings.SettingsScreen
+import dev.wristbridge.pairing.bondedIphone
+import android.bluetooth.BluetoothManager
 import dev.wristbridge.ui.home.HomeScreen
 import dev.wristbridge.ui.media.NowPlayingScreen
 import dev.wristbridge.ui.theme.WristBridgeTheme
 
 class MainActivity : ComponentActivity() {
+    private fun isPaired(): Boolean =
+        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+            getSystemService(BluetoothManager::class.java).adapter?.bondedIphone() != null
+
     private val permissions = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)
 
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -35,19 +43,19 @@ class MainActivity : ComponentActivity() {
         NowPlayingTileService.requestUpdate(this) // the tile host caches layouts across app updates
         if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             BridgeService.start(this)
-        } else {
+        } else if (isPaired()) {
             requestPermissions.launch(permissions)
         }
         setContent {
             WristBridgeTheme {
                 AppScaffold {
                     val nav = rememberSwipeDismissableNavController()
-                    SwipeDismissableNavHost(navController = nav, startDestination = "home") {
+                    SwipeDismissableNavHost(navController = nav, startDestination = if (isPaired()) "home" else "onboarding") {
                         composable("home") {
                             HomeScreen(
                                 onMusic = { nav.navigate("media") },
                                 onContacts = { nav.navigate("contacts") },
-                                onSettings = { nav.navigate("diagnostics") },
+                                onSettings = { nav.navigate("settings") },
                             )
                         }
                         composable("contacts") {
@@ -65,6 +73,17 @@ class MainActivity : ComponentActivity() {
                             if (call != null) ContactDetailScreen(call.name ?: call.number, listOf(Phone("Phone", call.number)))
                         }
                         composable("diagnostics") { DiagnosticsScreen() }
+                        composable("settings") {
+                            SettingsScreen(onPairAgain = { nav.navigate("pair-again") }, onDiagnostics = { nav.navigate("diagnostics") })
+                        }
+                        composable("pair-again") {
+                            OnboardingScreen(restart = true, onDone = { nav.navigate("home") { popUpTo(0) } })
+                        }
+                        composable("onboarding") {
+                            OnboardingScreen(onDone = {
+                                nav.navigate("home") { popUpTo(0) }
+                            })
+                        }
                         composable("media") { NowPlayingScreen() }
                     }
                 }
