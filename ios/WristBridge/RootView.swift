@@ -1,14 +1,17 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(AppSettings.self) private var settings
+
     var body: some View {
         TabView {
             Tab("Watch", systemImage: "applewatch.side.right") { WatchTab() }
             Tab("Health", systemImage: "heart.fill") { HealthTab() }
             Tab("Files", systemImage: "folder.fill") { FilesTab() }
+            Tab("Settings", systemImage: "gearshape.fill") { SettingsTab() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tint(.lavender)
+        .tint(settings.accentColor)
     }
 }
 

@@ -52,10 +52,14 @@ final class FileTransfers {
     var message: String?
 
     @ObservationIgnored private let link: WatchLink
+    @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private var current: Task<Void, Never>?
     nonisolated static let chunkSize = 16 * 1024
 
-    init(link: WatchLink) { self.link = link }
+    init(link: WatchLink, settings: AppSettings) {
+        self.link = link
+        self.settings = settings
+    }
 
     // MARK: Pure helpers (tested)
 
@@ -113,7 +117,7 @@ final class FileTransfers {
     func save(_ file: WatchFile) {
         run("Saving \(file.name)") { [self] in
             let data = try await download(file)
-            if file.isMedia {
+            if file.isMedia && settings.saveMediaToPhotos {
                 let url = FileManager.default.temporaryDirectory.appending(path: Self.safeFileName(file.name))
                 try data.write(to: url)
                 defer { try? FileManager.default.removeItem(at: url) }

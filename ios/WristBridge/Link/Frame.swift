@@ -22,6 +22,9 @@ enum FrameType: UInt8, Sendable {
     case findPhone = 0x30
     case findWatch = 0x31
     case phoneBattery = 0x32
+    case settingsGet = 0x40
+    case settings = 0x41
+    case settingsSet = 0x42
 }
 
 /// type u8 | length u32 LE | payload.

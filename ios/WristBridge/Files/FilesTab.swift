@@ -4,6 +4,7 @@ import SwiftUI
 struct FilesTab: View {
     @Environment(FileTransfers.self) private var files
     @Environment(WatchLink.self) private var link
+    @Environment(AppSettings.self) private var settings
     @State private var picked: PhotosPickerItem?
     @State private var pendingVideo: PhotosPickerItem?
     @State private var toDelete: WatchFile?
@@ -66,7 +67,7 @@ struct FilesTab: View {
             .onChange(of: picked) { _, item in
                 guard let item else { return }
                 picked = nil
-                if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) { pendingVideo = item } else { files.send(item) }
+                if settings.warnBeforeVideo, item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) { pendingVideo = item } else { files.send(item) }
             }
             .alert("Send video?", isPresented: .constant(pendingVideo != nil), presenting: pendingVideo) { item in
                 Button("Send") { files.send(item); pendingVideo = nil }

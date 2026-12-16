@@ -12,6 +12,7 @@ final class HealthSync {
     private(set) var lastError: String?
 
     @ObservationIgnored private let link: WatchLink
+    @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var watchStore: String {
         get { UserDefaults.standard.string(forKey: "healthStore") ?? "" }
@@ -22,8 +23,9 @@ final class HealthSync {
         set { UserDefaults.standard.set(Int(newValue), forKey: "healthCursor") }
     }
 
-    init(link: WatchLink) {
+    init(link: WatchLink, settings: AppSettings) {
         self.link = link
+        self.settings = settings
         authorized = HealthMapper.types.allSatisfy { store.authorizationStatus(for: $0) == .sharingAuthorized }
         Task {
             for await frame in link.frames() where frame.type == .healthAvailable {
@@ -41,6 +43,12 @@ final class HealthSync {
         }
     }
 
+    /// Sends everything the watch still has again; sync identifiers keep Apple Health free of duplicates.
+    func resync() async {
+        cursor = 0
+        await syncNow()
+    }
+
     func syncNow() async {
         guard authorized, !isSyncing, link.state == .ready else { return }
         isSyncing = true
@@ -55,7 +63,8 @@ final class HealthSync {
                     batch = try await requestBatch(after: 0)
                 }
                 let storeId = watchStore
-                let samples = batch.samples.compactMap { HealthMapper.sample($0, store: storeId) }
+                let samples = AppSettings.filter(batch.samples, enabled: settings.enabledMetrics)
+                    .compactMap { HealthMapper.sample($0, store: storeId) }
                 if !samples.isEmpty { try await store.save(samples) }
                 if batch.last > cursor { cursor = batch.last }
                 syncedCount += samples.count
