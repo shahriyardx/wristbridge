@@ -13,6 +13,16 @@ struct FilesTab: View {
         @Bindable var files = files
         NavigationStack {
             List {
+                AppHeader(caption: files.items.isEmpty ? "On your watch" : "\(files.items.count) on your watch", title: "Files") {
+                    PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {
+                        HeaderButton { Image(systemName: "plus") }
+                    }
+                    .disabled(link.state != .ready)
+                    .accessibilityLabel("Send to watch")
+                }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
                 if files.items.isEmpty && !files.loading {
                     ContentUnavailableView("No files yet", systemImage: "folder",
                                            description: Text(link.state == .ready ? "Send photos from your iPhone with +." : "Connect your watch to see its files."))
@@ -41,16 +51,7 @@ struct FilesTab: View {
                 }
             }
             .refreshable { await files.refresh() }
-            .navigationTitle("Files")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {
-                        Label("Send to watch", systemImage: "plus")
-                    }
-                    .disabled(link.state != .ready)
-                }
-            }
+            .appHeaderNavigation(title: "Files")
             .safeAreaInset(edge: .bottom) {
                 if let activity = files.activity {
                     HStack(spacing: 12) {

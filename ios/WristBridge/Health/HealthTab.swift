@@ -11,6 +11,7 @@ struct HealthTab: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    AppHeader(caption: Date.now.headerCaption, title: "Health")
                     if !sync.authorized { permissionCard }
                     today
                     heartCard
@@ -19,8 +20,7 @@ struct HealthTab: View {
                 }
                 .padding()
             }
-            .navigationTitle("Health")
-            .navigationBarTitleDisplayMode(.inline)
+            .appHeaderNavigation(title: "Health")
             .refreshable { await sync.syncNow(); await stats.refresh() }
             .task { await stats.refresh() }
             .onChange(of: sync.lastSync) { Task { await stats.refresh() } }

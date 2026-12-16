@@ -3,12 +3,12 @@ import SwiftUI
 struct WatchTab: View {
     @Environment(WatchLink.self) private var link
     @Environment(Extras.self) private var extras
-    @State private var showLog = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    AppHeader(caption: Date.now.headerCaption, title: "Watch")
                     if let expiry = ProvisioningExpiry.current(), ProvisioningExpiry.shouldWarn(expiry: expiry) {
                         Label("WristBridge expires \(expiry.formatted(.relative(presentation: .named))). Reinstall from your Mac.",
                               systemImage: "clock.badge.exclamationmark")
@@ -32,14 +32,7 @@ struct WatchTab: View {
                 }
                 .padding()
             }
-            .navigationTitle("Watch")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Diagnostics", systemImage: "waveform.path.ecg") { showLog = true }
-                }
-            }
-            .sheet(isPresented: $showLog) { LogSheet() }
+            .appHeaderNavigation(title: "Watch")
             .task { await ProvisioningExpiry.scheduleReminder() }
         }
     }
@@ -71,14 +64,5 @@ private struct StatusCard: View {
         }
         .padding(20)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
-    }
-}
-
-private struct LogSheet: View {
-    var body: some View {
-        NavigationStack {
-            List(LinkLog.shared.lines.reversed(), id: \.self) { Text($0).font(.caption.monospaced()) }
-                .navigationTitle("Link log")
-        }
     }
 }
