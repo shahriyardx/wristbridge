@@ -13,6 +13,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import dev.wristbridge.service.BridgeService
 import dev.wristbridge.ui.diagnostics.DiagnosticsScreen
 import dev.wristbridge.ui.home.HomeScreen
+import dev.wristbridge.ui.media.NowPlayingScreen
 import dev.wristbridge.ui.theme.WristBridgeTheme
 
 class MainActivity : ComponentActivity() {
@@ -34,8 +35,9 @@ class MainActivity : ComponentActivity() {
                 AppScaffold {
                     val nav = rememberSwipeDismissableNavController()
                     SwipeDismissableNavHost(navController = nav, startDestination = "home") {
-                        composable("home") { HomeScreen(onSetUp = { nav.navigate("diagnostics") }) }
+                        composable("home") { HomeScreen(onSetUp = { nav.navigate("media") }) }
                         composable("diagnostics") { DiagnosticsScreen() }
+                        composable("media") { NowPlayingScreen() }
                     }
                 }
             }

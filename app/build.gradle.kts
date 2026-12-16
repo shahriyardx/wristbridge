@@ -26,6 +26,10 @@ dependencies {
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.navigation)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.wear.protolayout.material3)
+    implementation(libs.concurrent.futures)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

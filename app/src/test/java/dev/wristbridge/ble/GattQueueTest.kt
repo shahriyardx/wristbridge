@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class GattQueueTest {
     private val a = GattOp.Read(UUID.randomUUID())
     private val b = GattOp.Read(UUID.randomUUID())

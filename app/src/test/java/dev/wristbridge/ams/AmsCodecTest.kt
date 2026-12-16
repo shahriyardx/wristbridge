@@ -64,4 +64,17 @@ class AmsCodecTest {
     fun `command encodes id`() {
         assertArrayEquals(byteArrayOf(2), command(AmsCommand.TOGGLE_PLAY_PAUSE))
     }
+
+    @Test
+    fun `whitespace-only player and title count as nothing playing`() {
+        var np = applyUpdate(NowPlaying.EMPTY, update(0, 0, 0, " "))
+        np = applyUpdate(np, update(2, 2, 0, ""))
+        assertEquals(true, np.isEmpty)
+    }
+
+    @Test
+    fun `player without a track counts as nothing playing`() {
+        val np = applyUpdate(NowPlaying.EMPTY, update(0, 0, 0, "Music"))
+        assertEquals(true, np.isEmpty)
+    }
 }

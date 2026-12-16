@@ -22,10 +22,13 @@ import dev.wristbridge.ancs.NotificationMirror
 import dev.wristbridge.ble.LinkState
 import dev.wristbridge.ble.PhoneLink
 import dev.wristbridge.pairing.bondedIphone
+import dev.wristbridge.tile.NowPlayingTileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Keeps the LE link to the iPhone alive and runs the bridges over it. */
@@ -65,6 +68,11 @@ class BridgeService : Service() {
             ams.nowPlaying.collect {
                 BridgeState.mutableNowPlaying.value = it
                 media.update(it)
+            }
+        }
+        scope.launch {
+            ams.nowPlaying.map { Triple(it.title, it.artist, it.isPlaying) }.distinctUntilChanged().collect {
+                NowPlayingTileService.requestUpdate(this@BridgeService)
             }
         }
         scope.launch {

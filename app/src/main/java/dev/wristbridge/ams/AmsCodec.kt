@@ -14,7 +14,7 @@ data class NowPlaying(
     val volume: Float?,
 ) {
     val isPlaying get() = state == PLAYING
-    val isEmpty get() = title.isEmpty() && player.isEmpty()
+    val isEmpty get() = title.isBlank()
 
     companion object {
         const val PAUSED = 0
