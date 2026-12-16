@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Settings laid out like the iOS Settings app: grouped list, coloured icon squares, detail pages.
 struct SettingsTab: View {
@@ -11,6 +12,9 @@ struct SettingsTab: View {
         NavigationStack {
             List {
                 AppHeader(title: "Settings")
+                    // List rows clip their content; leave room so the round watch button isn't cut off.
+                    .padding(.trailing, 4)
+                    .padding(.vertical, 4)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
 
@@ -65,7 +69,8 @@ struct SettingsTab: View {
                             Label {
                                 Text(accent.capitalized)
                             } icon: {
-                                Image(systemName: "circle.fill").foregroundStyle(AppSettings.color(for: accent))
+                                // Menus tint SF Symbols; a rendered image keeps the real colour.
+                                Image(uiImage: ColorDot.image(UIColor(AppSettings.color(for: accent))))
                             }
                             .tag(accent)
                         }
@@ -101,6 +106,16 @@ struct SettingsTab: View {
     }
 
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+}
+
+/// A filled circle as an original-colour image, so menus don't recolour it.
+enum ColorDot {
+    static func image(_ color: UIColor, size: CGFloat = 18) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            color.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: size, height: size)).fill()
+        }.withRenderingMode(.alwaysOriginal)
+    }
 }
 
 /// The white symbol on a coloured rounded square, as in the iOS Settings app.

@@ -100,30 +100,35 @@ struct HealthTab: View {
     }
 
     private var syncCard: some View {
-        card {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Last sync").font(.subheadline).foregroundStyle(.secondary)
-                    Text(sync.lastSync.map { $0.formatted(.relative(presentation: .named)) } ?? "Never").font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                SettingsIcon(symbol: "arrow.triangle.2.circlepath", color: .green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sync.lastSync.map { "Synced " + $0.formatted(.relative(presentation: .named)) } ?? "Not synced yet")
+                        .font(.body.weight(.semibold))
+                    Text("\(sync.syncedCount.formatted()) readings saved")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("Readings saved").font(.subheadline).foregroundStyle(.secondary)
-                    Text(sync.syncedCount.formatted()).font(.system(.headline, design: .rounded))
+                if sync.isSyncing {
+                    ProgressView()
+                } else {
+                    Button("Sync Now") { Task { await sync.syncNow(); await stats.refresh() } }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
+                        .disabled(!sync.authorized || link.state != .ready)
                 }
             }
+            .padding(16)
+            .card()
             if let error = sync.lastError {
-                Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundStyle(.red).padding(.horizontal, 16)
+            } else {
+                Text("Syncs in the background while your watch is nearby. Data starts from when WristBridge was installed on the watch.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
             }
-            Button {
-                Task { await sync.syncNow(); await stats.refresh() }
-            } label: {
-                Label(sync.isSyncing ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
-            .disabled(sync.isSyncing || !sync.authorized || link.state != .ready)
-            Text("Sync starts from when WristBridge was installed on the watch and runs in the background while it's nearby.")
-                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
