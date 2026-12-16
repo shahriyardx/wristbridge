@@ -44,3 +44,8 @@ File transfer details:
 - Delete works for the app's own files and media created by WristBridge; other media returns ok:false with an error.
 
 CAMERA_* and PREVIEW_JPEG (0x10–0x13) are reserved and unused: the camera remote is a Bluetooth HID "Volume Up" shutter for the iPhone Camera app, not part of this protocol.
+
+Settings (0x40–0x42):
+| 0x40 | SETTINGS_GET | P→W | `{}` |
+| 0x41 | SETTINGS | W→P | `{"vibrate":true,"muted":[...],"apps":{"id":"name"},"healthIntervalMin":15,"accent":"lavender"}` |
+| 0x42 | SETTINGS_SET | P→W | subset of `vibrate`, `muted`, `healthIntervalMin` (15/30/60), `accent` (lavender/peach/mint) |
