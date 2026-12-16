@@ -84,7 +84,7 @@ fun CameraScreen() {
         ) {
             Text(
                 when (state) {
-                    ShutterState.Ready -> if (countdown > 0) "$countdown" else "Open Camera on iPhone"
+                    ShutterState.Ready -> if (countdown > 0) "$countdown" else "Ready"
                     ShutterState.Connecting, ShutterState.Off -> "Connecting…"
                     ShutterState.Unavailable -> "Couldn't connect"
                 },
@@ -112,17 +112,20 @@ fun CameraScreen() {
                 ) {
                     Box(Modifier.size(34.dp).clip(CircleShape).background(if (state == ShutterState.Ready) colors.onSecondary else colors.outline))
                 }
-                Box(
-                    Modifier.size(40.dp).clip(Squircle).background(colors.surfaceContainer)
-                        .clickable { address?.let { shutter.close(); shutter.open(it) } }
-                        .semantics { contentDescription = "Reconnect" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(R.drawable.ic_flip), null, Modifier.size(22.dp), tint = colors.onSurface)
-                }
+                Spacer(Modifier.size(40.dp)) // balances the timer button so the shutter stays centred
             }
             Spacer(Modifier.height(10.dp))
-            Text("Works with the iPhone Camera app", fontSize = 11.sp, color = colors.outline, textAlign = TextAlign.Center)
+            if (state == ShutterState.Unavailable) {
+                Text(
+                    "Tap to reconnect",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primary,
+                    modifier = Modifier.clickable { address?.let { shutter.close(); shutter.open(it) } },
+                )
+            } else {
+                Text("Keep the Camera app open on iPhone", fontSize = 11.sp, color = colors.outline, textAlign = TextAlign.Center)
+            }
         }
     }
 }
