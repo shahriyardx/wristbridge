@@ -8,6 +8,14 @@ struct WatchTab: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if let expiry = ProvisioningExpiry.current(), ProvisioningExpiry.shouldWarn(expiry: expiry) {
+                        Label("WristBridge expires \(expiry.formatted(.relative(presentation: .named))). Reinstall from your Mac.",
+                              systemImage: "clock.badge.exclamationmark")
+                            .font(.subheadline)
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassEffect(.regular.tint(.peach.opacity(0.4)), in: .rect(cornerRadius: 20))
+                    }
                     StatusCard(link: link)
                 }
                 .padding()
@@ -19,6 +27,7 @@ struct WatchTab: View {
                 }
             }
             .sheet(isPresented: $showLog) { LogSheet() }
+            .task { await ProvisioningExpiry.scheduleReminder() }
         }
     }
 }
