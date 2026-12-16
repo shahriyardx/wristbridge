@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// App Store-style header: small caption, big bold title and a round watch button on the same line.
+/// App Store-style header: big bold title and a round watch button on the same line.
 /// It scrolls with the content; the compact navigation bar only appears once it has scrolled away.
 struct AppHeader<Accessory: View>: View {
-    var caption: String? = nil
     let title: String
     @ViewBuilder var accessory: () -> Accessory
     @Environment(WatchLink.self) private var link
@@ -11,15 +10,8 @@ struct AppHeader<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let caption {
-                    Text(caption.uppercased())
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                Text(title)
-                    .font(.largeTitle.bold())
-            }
+            Text(title)
+                .font(.largeTitle.bold())
             Spacer()
             accessory()
             Button { showLog = true } label: {
@@ -50,8 +42,8 @@ struct AppHeader<Accessory: View>: View {
 }
 
 extension AppHeader where Accessory == EmptyView {
-    init(caption: String? = nil, title: String) {
-        self.init(caption: caption, title: title) { EmptyView() }
+    init(title: String) {
+        self.init(title: title) { EmptyView() }
     }
 }
 
@@ -90,3 +82,52 @@ private struct AppHeaderNavigation: ViewModifier {
     }
 }
 
+
+/// Every tab uses this page so the header and cards sit in exactly the same place.
+struct TabPage<Accessory: View, Content: View>: View {
+    let title: String
+    @ViewBuilder var accessory: () -> Accessory
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 16) {
+                AppHeader(title: title, accessory: accessory)
+                content()
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .appHeaderNavigation(title: title)
+    }
+}
+
+extension TabPage where Accessory == EmptyView {
+    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: title, accessory: { EmptyView() }, content: content)
+    }
+}
+
+/// A glass card with a coloured section title, used for grouped content and settings.
+struct GlassSection<Content: View>: View {
+    let title: String
+    let symbol: String
+    var footer: String? = nil
+    @ViewBuilder var content: () -> Content
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(title, systemImage: symbol).font(.headline).foregroundStyle(settings.accentColor)
+                content()
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            if let footer {
+                Text(footer).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 20)
+            }
+        }
+    }
+}

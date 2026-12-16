@@ -14,9 +14,7 @@ struct WatchTab: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    AppHeader(title: "Watch")
+            TabPage(title: "Watch") {
                     if let expiry = ProvisioningExpiry.current(), ProvisioningExpiry.shouldWarn(expiry: expiry) {
                         Label("WristBridge expires \(expiry.formatted(.relative(presentation: .named))). Reinstall from your Mac.",
                               systemImage: "clock.badge.exclamationmark")
@@ -29,11 +27,7 @@ struct WatchTab: View {
                     quickActions
                     todayCard
                     onWatchCard
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 24)
             }
-            .appHeaderNavigation(title: "Watch")
             .refreshable { await health.syncNow(); await stats.refresh(); await files.refresh() }
             .task { await ProvisioningExpiry.scheduleReminder() }
             .task { await stats.refresh() }

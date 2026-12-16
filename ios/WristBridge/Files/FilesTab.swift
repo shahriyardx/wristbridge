@@ -12,27 +12,21 @@ struct FilesTab: View {
     var body: some View {
         @Bindable var files = files
         NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    AppHeader(caption: files.items.isEmpty ? nil : "\(files.items.count) on your watch", title: "Files") {
-                        PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {
-                            HeaderButton { Image(systemName: "plus") }
-                        }
-                        .disabled(link.state != .ready)
-                        .accessibilityLabel("Send to watch")
-                    }
-                    if files.items.isEmpty {
-                        emptyCard
-                    }
-                    ForEach(files.items) { file in
-                        FileRow(file: file, onSave: { files.save(file) }, onDelete: { toDelete = file })
-                    }
+            TabPage(title: "Files") {
+                PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos])) {
+                    HeaderButton { Image(systemName: "plus") }
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 24)
+                .disabled(link.state != .ready)
+                .accessibilityLabel("Send to watch")
+            } content: {
+                if files.items.isEmpty {
+                    emptyCard
+                }
+                ForEach(files.items) { file in
+                    FileRow(file: file, onSave: { files.save(file) }, onDelete: { toDelete = file })
+                }
             }
             .refreshable { await files.refresh() }
-            .appHeaderNavigation(title: "Files")
             .safeAreaInset(edge: .bottom) {
                 if let activity = files.activity {
                     HStack(spacing: 12) {

@@ -9,18 +9,13 @@ struct HealthTab: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    AppHeader(title: "Health")
-                    if !sync.authorized { permissionCard }
-                    today
-                    heartCard
-                    weekCard
-                    syncCard
-                }
-                .padding()
+            TabPage(title: "Health") {
+                if !sync.authorized { permissionCard }
+                today
+                heartCard
+                weekCard
+                syncCard
             }
-            .appHeaderNavigation(title: "Health")
             .refreshable { await sync.syncNow(); await stats.refresh() }
             .task { await stats.refresh() }
             .onChange(of: sync.lastSync) { Task { await stats.refresh() } }
